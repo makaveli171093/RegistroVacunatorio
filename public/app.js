@@ -108,11 +108,24 @@ function isValidIsoDate(str) {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
-function formatDigitsToIso(raw) {
-  const digits = String(raw || '').replace(/\D/g, '').slice(0, 8);
+function formatIsoInputLive(raw) {
+  const str = String(raw || '');
+  if (/[-/]/.test(str)) {
+    const parts = str.split(/[-/]/).slice(0, 3);
+    const clean = parts.map((p, idx) => p.replace(/\D/g, '').slice(0, idx === 0 ? 4 : 2));
+    return clean.join('-');
+  }
+  const digits = str.replace(/\D/g, '').slice(0, 8);
   if (digits.length <= 4) return digits;
   if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
   return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+}
+
+function normalizeFlexibleIsoDate(raw) {
+  const m = String(raw || '').trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (!m) return null;
+  const iso = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  return isValidIsoDate(iso) ? iso : null;
 }
 
 function attachIsoDateMask(input, onDateUpdate) {
@@ -123,8 +136,25 @@ function attachIsoDateMask(input, onDateUpdate) {
   input.autocorrect = 'off';
   input.spellcheck = false;
 
+  const commitIfValid = () => {
+    const val = input.value.trim();
+    if (val === '') {
+      input.setCustomValidity('');
+      onDateUpdate('');
+      return;
+    }
+    const normalized = normalizeFlexibleIsoDate(val);
+    if (normalized) {
+      input.value = normalized;
+      input.setCustomValidity('');
+      onDateUpdate(normalized);
+    } else {
+      input.setCustomValidity('Fecha inválida (use yyyy-mm-dd)');
+    }
+  };
+
   input.addEventListener('input', () => {
-    const formatted = formatDigitsToIso(input.value);
+    const formatted = formatIsoInputLive(input.value);
     if (input.value !== formatted) {
       input.value = formatted;
     }
@@ -133,7 +163,7 @@ function attachIsoDateMask(input, onDateUpdate) {
       onDateUpdate('');
       return;
     }
-    if (formatted.length === 10) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) {
       if (isValidIsoDate(formatted)) {
         input.setCustomValidity('');
         onDateUpdate(formatted);
@@ -145,14 +175,9 @@ function attachIsoDateMask(input, onDateUpdate) {
     }
   });
 
-  input.addEventListener('blur', () => {
-    const val = input.value.trim();
-    if (val && !isValidIsoDate(val)) {
-      input.setCustomValidity('Complete la fecha en formato yyyy-mm-dd');
-    } else {
-      input.setCustomValidity('');
-    }
-  });
+  input.addEventListener('blur', commitIfValid);
+  input.dataset.hasDateMask = '1';
+  input._commitDate = commitIfValid;
 }
 
 /* ---------------- Utilidades UI / Notificaciones ---------------- */
@@ -1526,7 +1551,20 @@ async function init() {
     showToast('Descargando CSV...');
   });
 
-  els.btnPrint.addEventListener('click', () => window.print());
+  const commitPendingDates = () => {
+    for (const inp of els.tbody.querySelectorAll('input[data-has-date-mask="1"]')) {
+      if (typeof inp._commitDate === 'function' && inp.value.trim()) {
+        inp._commitDate();
+      }
+    }
+  };
+
+  window.addEventListener('beforeprint', commitPendingDates);
+
+  els.btnPrint.addEventListener('click', () => {
+    commitPendingDates();
+    window.print();
+  });
 
   els.btnExportJson.addEventListener('click', () => {
     if (state.storageMode === 'disk') {
