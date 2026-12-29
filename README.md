@@ -44,16 +44,17 @@ REGISTRO VACUNAS SIMPLE/
 ├── xlsx.js                   # Generador nativo de archivos .xlsx (OpenXML + zlib)
 ├── shared/
 │   └── schema.js             # Esquema base (14 grupos, 79 dosis), cálculo de edad y helpers
+├── views/
+│   ├── index.html            # Planilla principal protegida en una pantalla
+│   ├── app.js                # Lógica de planilla, máscara yyyy-mm-dd, teclado y reportes
+│   ├── admin.html            # Panel de gestión protegido (vacunas, logs, usuarios, autologout, cierre anual)
+│   └── admin.js              # Gestión de esquema, visor de logs, usuarios y cierre anual
 ├── public/
-│   ├── login.html            # Pantalla de inicio de sesión (/login)
+│   ├── login.html            # Pantalla pública de inicio de sesión (/login)
 │   ├── login.js              # Lógica de acceso y avisos de cierre/inactividad
 │   ├── session.js            # Guardia 401, limpieza de caché al salir y monitor de autologout
-│   ├── index.html            # Planilla principal en una pantalla
 │   ├── styles.css            # Estilos sticky, grid horizontal e impresión Oficio
-│   ├── app.js                # Lógica de planilla, máscara yyyy-mm-dd, teclado y reportes
-│   ├── admin.html            # Panel de gestión (vacunas, logs, usuarios, autologout, cierre anual)
-│   ├── admin.css             # Estilos del panel administrador y login
-│   └── admin.js              # Gestión de esquema, visor de logs, usuarios y cierre anual
+│   └── admin.css             # Estilos del panel administrador y login
 ├── assets/
 │   └── logo-cps.png          # Logo institucional extraído de la planilla original
 ├── deploy/
@@ -105,7 +106,7 @@ El sistema se encuentra desplegado y corriendo en el servidor local de la clíni
 ### 1. Empaquetar desde Windows (sin `.env` ni `node_modules`)
 En PowerShell dentro de la carpeta del proyecto:
 ```powershell
-Compress-Archive -Path "package.json","package-lock.json","server.js","db.js","xlsx.js",".env.example","public","shared","assets","deploy" -DestinationPath "$env:USERPROFILE\Desktop\registro-vacunas.zip" -Force
+Compress-Archive -Path "package.json","package-lock.json","server.js","db.js","xlsx.js",".env.example","views","public","shared","assets","deploy" -DestinationPath "$env:USERPROFILE\Desktop\registro-vacunas.zip" -Force
 ```
 
 ### 2. Transferir el paquete al servidor Ubuntu

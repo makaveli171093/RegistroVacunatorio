@@ -37,12 +37,17 @@ export function loadEnvFile(envPath) {
 }
 
 export async function createPostgresDatabase(dataDir, poolConfigOverride = null) {
+  const connStr = process.env.DATABASE_URL_POOLED || process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
+  const useSsl =
+    process.env.PGSSL === 'true' ||
+    (process.env.PGSSL !== 'false' && (Boolean(process.env.VERCEL) || connStr.includes('sslmode=')));
+
   const poolConfig =
     poolConfigOverride ||
-    (process.env.DATABASE_URL
+    (connStr
       ? {
-          connectionString: process.env.DATABASE_URL,
-          ssl: process.env.PGSSL === 'true' ? { rejectUnauthorized: false } : undefined,
+          connectionString: connStr,
+          ssl: useSsl ? { rejectUnauthorized: false } : undefined,
         }
       : {
           host: process.env.PGHOST || '127.0.0.1',
@@ -50,11 +55,11 @@ export async function createPostgresDatabase(dataDir, poolConfigOverride = null)
           database: process.env.PGDATABASE || 'registro_vacunas',
           user: process.env.PGUSER || 'postgres',
           password: process.env.PGPASSWORD || '',
-          ssl: process.env.PGSSL === 'true' ? { rejectUnauthorized: false } : undefined,
+          ssl: useSsl ? { rejectUnauthorized: false } : undefined,
         });
 
   const pool = new Pool({
-    max: 10,
+    max: process.env.VERCEL ? 5 : 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
     ...poolConfig,

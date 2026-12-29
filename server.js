@@ -21,6 +21,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const VIEWS_DIR = path.join(__dirname, 'views');
 const SHARED_DIR = path.join(__dirname, 'shared');
 const ASSETS_DIR = path.join(__dirname, 'assets');
 
@@ -120,13 +121,30 @@ function sendJson(res, status, data, extraHeaders = {}) {
   res.end(body);
 }
 
-function redirect(res, location, clearCookie = false) {
+function isHttpsRequest(req) {
+  const proto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return proto === 'https' || Boolean(req?.socket?.encrypted);
+}
+
+function buildSessionCookie(req, value = '', clear = false) {
+  const attrs = [
+    `${SESSION_COOKIE}=${clear ? '' : encodeURIComponent(value)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+  ];
+  if (clear) attrs.push('Max-Age=0');
+  if (isHttpsRequest(req)) attrs.push('Secure');
+  return attrs.join('; ');
+}
+
+function redirect(res, location, clearCookie = false, req = null) {
   const headers = {
     Location: location,
     'Cache-Control': 'no-store',
   };
   if (clearCookie) {
-    headers['Set-Cookie'] = `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+    headers['Set-Cookie'] = buildSessionCookie(req, '', true);
   }
   res.writeHead(302, headers);
   res.end();
@@ -238,7 +256,7 @@ const server = http.createServer(async (req, res) => {
           200,
           { authenticated: false, reason: session.reason },
           session.reason === 'timeout'
-            ? { 'Set-Cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` }
+            ? { 'Set-Cookie': buildSessionCookie(req, '', true) }
             : {}
         );
       }
@@ -266,7 +284,7 @@ const server = http.createServer(async (req, res) => {
         200,
         { authenticated: true, user: auth.user },
         {
-          'Set-Cookie': `${SESSION_COOKIE}=${encodeURIComponent(auth.token)}; Path=/; HttpOnly; SameSite=Lax`,
+          'Set-Cookie': buildSessionCookie(req, auth.token, false),
         }
       );
     }
@@ -279,7 +297,7 @@ const server = http.createServer(async (req, res) => {
         200,
         { ok: true },
         {
-          'Set-Cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
+          'Set-Cookie': buildSessionCookie(req, '', true),
         }
       );
     }
@@ -304,7 +322,7 @@ const server = http.createServer(async (req, res) => {
       if (!session.valid) {
         const headers =
           session.reason === 'timeout'
-            ? { 'Set-Cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` }
+            ? { 'Set-Cookie': buildSessionCookie(req, '', true) }
             : {};
         return sendJson(
           res,
@@ -325,7 +343,7 @@ const server = http.createServer(async (req, res) => {
         if (session.reason === 'timeout') qs.set('reason', 'timeout');
         if (pathname !== '/' && pathname !== '/index.html') qs.set('next', pathname);
         const target = qs.toString() ? `/login?${qs.toString()}` : '/login';
-        return redirect(res, target, session.reason === 'timeout');
+        return redirect(res, target, session.reason === 'timeout', req);
       }
       return sendJson(res, 401, { error: 'Acceso no autorizado.' });
     }
@@ -338,7 +356,10 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && !pathname.startsWith('/api/')) {
       if (pathname === '/' || pathname === '/index.html') {
-        return serveStaticFile(res, PUBLIC_DIR, 'index.html');
+        return serveStaticFile(res, VIEWS_DIR, 'index.html');
+      }
+      if (pathname === '/app.js') {
+        return serveStaticFile(res, VIEWS_DIR, 'app.js');
       }
       if (pathname === '/admin' || pathname === '/admin/' || pathname === '/admin.html') {
         if (!isRespOrAdmin) {
@@ -347,14 +368,17 @@ const server = http.createServer(async (req, res) => {
             '<!DOCTYPE html><html lang="es"><body style="font-family:sans-serif;padding:2rem"><h1>403 — Acceso restringido</h1><p>Tu categoría de usuario (<strong>registrador</strong>) no tiene permiso para acceder al panel de administración.</p><p><a href="/">← Volver a la planilla</a></p></body></html>'
           );
         }
-        return serveStaticFile(res, PUBLIC_DIR, 'admin.html');
+        return serveStaticFile(res, VIEWS_DIR, 'admin.html');
+      }
+      if (pathname === '/admin.js') {
+        if (!isRespOrAdmin) {
+          res.writeHead(403);
+          return res.end('Forbidden');
+        }
+        return serveStaticFile(res, VIEWS_DIR, 'admin.js');
       }
       if (pathname.startsWith('/shared/')) {
         return serveStaticFile(res, SHARED_DIR, pathname.slice('/shared/'.length));
-      }
-      if (pathname === '/admin.js' && !isRespOrAdmin) {
-        res.writeHead(403);
-        return res.end('Forbidden');
       }
       return serveStaticFile(res, PUBLIC_DIR, pathname.slice(1));
     }
@@ -604,7 +628,15 @@ server.on('error', (err) => {
 });
 
 server.listen(PORT, HOST, () => {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(path.join(DATA_DIR, 'server.pid'), String(process.pid), 'utf8');
+  if (!process.env.VERCEL) {
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(path.join(DATA_DIR, 'server.pid'), String(process.pid), 'utf8');
+    } catch {
+      // ignore read-only fs errors
+    }
+  }
   console.log(`Registro de Vacunas (PostgreSQL + Seguridad RBAC) activo en http://127.0.0.1:${PORT}`);
 });
+
+export default server;
