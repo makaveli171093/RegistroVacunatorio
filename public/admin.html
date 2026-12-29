@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Administración de Campos — Registro de Vacunación</title>
+  <title>Panel de Administración y Auditoría — Registro de Vacunación</title>
   <link rel="stylesheet" href="/admin.css" />
 </head>
 <body>
@@ -12,89 +12,249 @@
       <div class="brand">
         <img src="/assets/logo-cps.png" alt="Logo CPS" width="38" height="38" />
         <div>
-          <div class="brand-sub">CAJA PETROLERA DE SALUD · PANEL ADMINISTRADOR</div>
-          <h1 class="brand-title">Gestión de Grupos, Subgrupos y Dosis</h1>
+          <div class="brand-sub">CAJA PETROLERA DE SALUD · ADMINISTRACIÓN Y AUDITORÍA</div>
+          <h1 class="brand-title">Gestión de Vacunas, Auditoría y Seguridad</h1>
         </div>
       </div>
 
       <div class="header-actions">
+        <div class="user-pill" title="Sesión activa">
+          <strong id="admin-user-name">—</strong>
+          <span class="role-badge" id="admin-user-role"></span>
+        </div>
         <a href="/" class="btn btn-secondary">← Volver al registro</a>
-        <button type="button" id="btn-logout" class="btn btn-ghost is-hidden">Cerrar sesión</button>
+        <button type="button" id="btn-logout" class="btn btn-ghost">Cerrar sesión</button>
       </div>
     </header>
 
-    <!-- Vista de Login -->
-    <main id="login-view" class="login-stage is-hidden">
-      <form id="login-form" class="card login-card">
-        <h2>Acceso Administrador</h2>
-        <p class="muted">
-          Inicia sesión para añadir o modificar Grupos, Subgrupos (vacunas) y Dosis.
-          Los registros históricos no se alteran al editar el esquema.
-        </p>
-
-        <div class="field">
-          <label for="login-user">Usuario</label>
-          <input type="text" id="login-user" name="username" class="ctrl" value="admin" autocomplete="username" required />
-        </div>
-
-        <div class="field">
-          <label for="login-pass">Contraseña</label>
-          <input type="password" id="login-pass" name="password" class="ctrl" autocomplete="current-password" required autofocus />
-        </div>
-
-        <p id="login-error" class="error-msg is-hidden" role="alert"></p>
-
-        <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
-        <p class="hint-note">Usuario inicial por defecto: <code>admin</code> · Contraseña inicial: <code>admin1234</code> (cámbiala al ingresar).</p>
-      </form>
-    </main>
-
-    <!-- Vista del Panel Admin -->
     <main id="panel-view" class="panel-stage is-hidden">
       <div id="must-change-banner" class="alert-banner is-hidden">
-        <strong>Recomendación de seguridad:</strong> estás usando la contraseña inicial por defecto. Cámbiala en la sección de seguridad más abajo.
+        <strong>Recomendación de seguridad:</strong> estás usando la contraseña inicial por defecto. Cámbiala en la pestaña <strong>Mi contraseña</strong>.
       </div>
 
-      <section class="toolbar-card card">
-        <div class="toolbar-left">
-          <div>
-            <strong>Esquema activo</strong>
-            <span class="badge" id="schema-version-badge">v1</span>
-            <span class="badge badge-info" id="schema-counts-badge">0 grupos · 0 dosis</span>
+      <nav class="admin-tabs" role="tablist" aria-label="Secciones de administración">
+        <button type="button" role="tab" class="tab-btn is-active" id="tab-btn-schema" data-tab="schema" aria-selected="true">
+          Vacunas (Grupos y Dosis)
+        </button>
+        <button type="button" role="tab" class="tab-btn" id="tab-btn-logs" data-tab="logs" aria-selected="false">
+          Logs de Auditoría
+        </button>
+        <button type="button" role="tab" class="tab-btn is-hidden" id="tab-btn-admin" data-tab="admin" aria-selected="false">
+          Usuarios, Autologout y Cierre Anual
+        </button>
+        <button type="button" role="tab" class="tab-btn" id="tab-btn-password" data-tab="password" aria-selected="false">
+          Mi contraseña
+        </button>
+      </nav>
+
+      <!-- TAB 1: Esquema de Vacunas -->
+      <section id="tab-panel-schema" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-schema">
+        <section class="toolbar-card card">
+          <div class="toolbar-left">
+            <div>
+              <strong>Esquema activo</strong>
+              <span class="badge" id="schema-version-badge">v1</span>
+              <span class="badge badge-info" id="schema-counts-badge">0 grupos · 0 dosis</span>
+            </div>
+            <p class="muted small">
+              Jerarquía: <strong>Grupo</strong> (ej. <em>7 A 49 AÑOS</em>) → <strong>Subgrupo</strong> (ej. <em>ANTI TETÁNICA</em>) → <strong>Dosis</strong> (ej. <em>1, 2, 3, 4, 5</em>).
+              Si ocultas/archivas una columna o agregas nuevas vacunas, los registros guardados anteriormente permanecen intactos en PostgreSQL.
+            </p>
           </div>
-          <p class="muted small">
-            Jerarquía: <strong>Grupo</strong> (ej. <em>7 A 49 AÑOS</em>) → <strong>Subgrupo</strong> (ej. <em>ANTI TETÁNICA</em>) → <strong>Dosis</strong> (ej. <em>1, 2, 3, 4, 5</em>).
-            Si ocultas/archivas una columna o agregas nuevas vacunas, los registros guardados anteriormente permanecen intactos en la base de datos.
-          </p>
+          <div class="toolbar-right">
+            <button type="button" id="btn-add-group" class="btn btn-secondary">+ Añadir Grupo</button>
+            <button type="button" id="btn-save-schema" class="btn btn-primary">Guardar cambios</button>
+          </div>
+        </section>
+
+        <div id="groups-container" class="groups-list"></div>
+      </section>
+
+      <!-- TAB 2: Logs de Auditoría (Inmutables) -->
+      <section id="tab-panel-logs" class="tab-panel is-hidden" role="tabpanel" aria-labelledby="tab-btn-logs">
+        <div class="immutable-note">
+          <strong>Auditoría inmutable:</strong> Cada creación, edición, eliminación, inicio/cierre de sesión y exportación queda registrada con usuario, fecha/hora exacta e IP. La base de datos bloquea cualquier intento de borrar o modificar estos logs.
         </div>
-        <div class="toolbar-right">
-          <button type="button" id="btn-add-group" class="btn btn-secondary">+ Añadir Grupo</button>
-          <button type="button" id="btn-save-schema" class="btn btn-primary">Guardar cambios</button>
+
+        <section class="card">
+          <form id="logs-filter-form" class="logs-filter-row">
+            <div class="field">
+              <label for="log-filter-actor">Usuario</label>
+              <input type="text" id="log-filter-actor" class="ctrl ctrl-sm" placeholder="Todos..." />
+            </div>
+            <div class="field">
+              <label for="log-filter-action">Acción</label>
+              <select id="log-filter-action" class="ctrl ctrl-sm">
+                <option value="">Todas las acciones</option>
+                <option value="LOGIN_SUCCESS">Inicio de sesión</option>
+                <option value="LOGIN_FAILED">Intento fallido</option>
+                <option value="LOGOUT">Cierre de sesión</option>
+                <option value="SESSION_TIMEOUT">Autologout</option>
+                <option value="RECORD_CREATE">Nuevo registro</option>
+                <option value="RECORD_UPDATE">Edición de registro</option>
+                <option value="RECORD_DELETE">Eliminación de registro</option>
+                <option value="RECORDS_IMPORT">Importación JSON</option>
+                <option value="CONFIG_UPDATE">Edición datos servicio</option>
+                <option value="SCHEMA_UPDATE">Edición esquema vacunas</option>
+                <option value="USER_CREATE">Creación de usuario</option>
+                <option value="USER_UPDATE">Edición de usuario</option>
+                <option value="USER_PASSWORD_CHANGE">Cambio de contraseña</option>
+                <option value="SETTINGS_UPDATE">Cambio tiempo autologout</option>
+                <option value="EXPORT_XLSX">Exportación Excel</option>
+                <option value="EXPORT_CSV">Exportación CSV</option>
+                <option value="EXPORT_JSON">Exportación JSON</option>
+                <option value="PURGE_ALL_RECORDS">Limpieza anual (Purga BD)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="log-filter-from">Desde</label>
+              <input type="date" id="log-filter-from" class="ctrl ctrl-sm" />
+            </div>
+            <div class="field">
+              <label for="log-filter-to">Hasta</label>
+              <input type="date" id="log-filter-to" class="ctrl ctrl-sm" />
+            </div>
+            <div class="field logs-filter-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
+              <button type="button" id="btn-logs-clear" class="btn btn-ghost btn-sm">Limpiar</button>
+            </div>
+          </form>
+        </section>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Fecha y hora</th>
+                <th>Usuario</th>
+                <th>Rol</th>
+                <th>Acción</th>
+                <th>Resumen</th>
+                <th>Detalle</th>
+                <th>IP</th>
+              </tr>
+            </thead>
+            <tbody id="logs-tbody"></tbody>
+          </table>
         </div>
       </section>
 
-      <div id="groups-container" class="groups-list"></div>
+      <!-- TAB 3: Solo Administrador (Usuarios, Autologout, Limpieza 1 de enero) -->
+      <section id="tab-panel-admin" class="tab-panel is-hidden" role="tabpanel" aria-labelledby="tab-btn-admin">
+        <section class="card">
+          <h2>Crear nuevo usuario</h2>
+          <form id="create-user-form" class="user-grid" autocomplete="off">
+            <div class="field">
+              <label for="new-u-username">Usuario (mín. 3 car.)</label>
+              <input type="text" id="new-u-username" class="ctrl" minlength="3" pattern="[A-Za-z0-9_.-]{3,32}" placeholder="ej. enfermera1" autocomplete="off" required />
+            </div>
+            <div class="field">
+              <label for="new-u-fullname">Nombre completo</label>
+              <input type="text" id="new-u-fullname" class="ctrl" placeholder="Lic. María Pérez" autocomplete="off" required />
+            </div>
+            <div class="field">
+              <label for="new-u-role">Categoría / Rol</label>
+              <select id="new-u-role" class="ctrl" required>
+                <option value="registrador">Registrador (Vacunación e Informes)</option>
+                <option value="responsable">Responsable (+ Vacunas y Logs)</option>
+                <option value="administrador">Administrador (Control Total)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="new-u-password">Contraseña inicial (mín. 6 car.)</label>
+              <input type="password" id="new-u-password" class="ctrl" minlength="6" autocomplete="new-password" required />
+            </div>
+            <div class="field field-btn">
+              <button type="submit" class="btn btn-primary">Crear usuario</button>
+            </div>
+          </form>
+        </section>
 
-      <section class="card security-card">
-        <h2>Seguridad — Cambiar contraseña de administrador</h2>
-        <form id="password-form" class="password-grid">
-          <div class="field">
-            <label for="cur-pass">Contraseña actual</label>
-            <input type="password" id="cur-pass" class="ctrl" autocomplete="current-password" required />
+        <section class="card">
+          <h2>Usuarios registrados</h2>
+          <p class="muted small">
+            Puedes cambiar el nombre, categoría, estado (activo/inactivo) o restablecer la contraseña de cualquier usuario.
+          </p>
+          <div class="table-scroll" style="margin-top:0.7rem;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>Nombre completo</th>
+                  <th>Categoría</th>
+                  <th>Activo</th>
+                  <th>Nueva clave (opcional)</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
           </div>
-          <div class="field">
-            <label for="new-pass">Nueva contraseña (mín. 6 caracteres)</label>
-            <input type="password" id="new-pass" class="ctrl" minlength="6" autocomplete="new-password" required />
-          </div>
-          <div class="field">
-            <label for="rep-pass">Repetir nueva contraseña</label>
-            <input type="password" id="rep-pass" class="ctrl" minlength="6" autocomplete="new-password" required />
-          </div>
-          <div class="field field-btn">
-            <button type="submit" class="btn btn-secondary">Actualizar contraseña</button>
-          </div>
-        </form>
-        <p id="pass-msg" class="muted small" aria-live="polite"></p>
+        </section>
+
+        <section class="card">
+          <h2>Tiempo de inactividad (Autologout)</h2>
+          <p class="muted small">
+            Si un usuario deja la sesión abierta sin actividad, el servidor y la pantalla cerrarán su sesión automáticamente tras el tiempo configurado.
+          </p>
+          <form id="settings-form" class="user-grid" style="margin-top:0.75rem; max-width:460px;">
+            <div class="field">
+              <label for="idle-timeout-minutes">Minutos de inactividad (1 a 1440)</label>
+              <input type="number" id="idle-timeout-minutes" class="ctrl" min="1" max="1440" value="15" required />
+            </div>
+            <div class="field field-btn">
+              <button type="submit" class="btn btn-secondary">Guardar tiempo</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card danger-card">
+          <h2>Cierre / Limpieza Anual de Registros (1 de Enero)</h2>
+          <p class="muted small" style="color:#7f1d1d;">
+            <strong>Atención:</strong> Esta opción elimina <strong>TODOS los registros de vacunación de pacientes</strong> almacenados en la base de datos para comenzar el nuevo año en limpio.
+            <br />
+            Se conservarán intactos: usuarios, categorías, esquema de vacunas, configuración del servicio y <strong>todos los logs de auditoría</strong>. Exporta un Excel y/o respaldo JSON antes de ejecutar.
+          </p>
+          <form id="purge-form" class="user-grid" style="margin-top:0.85rem;">
+            <div class="field">
+              <label for="purge-confirm-text">Escribe exactamente <code>BORRAR TODO</code></label>
+              <input type="text" id="purge-confirm-text" class="ctrl" placeholder="BORRAR TODO" autocomplete="off" required />
+            </div>
+            <div class="field">
+              <label for="purge-admin-pass">Tu contraseña de Administrador</label>
+              <input type="password" id="purge-admin-pass" class="ctrl" autocomplete="current-password" required />
+            </div>
+            <div class="field field-btn">
+              <button type="submit" class="btn btn-danger">Vaciar base de registros</button>
+            </div>
+          </form>
+        </section>
+      </section>
+
+      <!-- TAB 4: Cambiar contraseña propia -->
+      <section id="tab-panel-password" class="tab-panel is-hidden" role="tabpanel" aria-labelledby="tab-btn-password">
+        <section class="card security-card">
+          <h2>Cambiar mi contraseña</h2>
+          <form id="password-form" class="password-grid">
+            <div class="field">
+              <label for="cur-pass">Contraseña actual</label>
+              <input type="password" id="cur-pass" class="ctrl" autocomplete="current-password" required />
+            </div>
+            <div class="field">
+              <label for="new-pass">Nueva contraseña (mín. 6 caracteres)</label>
+              <input type="password" id="new-pass" class="ctrl" minlength="6" autocomplete="new-password" required />
+            </div>
+            <div class="field">
+              <label for="rep-pass">Repetir nueva contraseña</label>
+              <input type="password" id="rep-pass" class="ctrl" minlength="6" autocomplete="new-password" required />
+            </div>
+            <div class="field field-btn">
+              <button type="submit" class="btn btn-secondary">Actualizar contraseña</button>
+            </div>
+          </form>
+          <p id="pass-msg" class="muted small" aria-live="polite"></p>
+        </section>
       </section>
     </main>
   </div>

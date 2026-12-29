@@ -1,17 +1,51 @@
+import {
+  clearSensitiveLocalCache,
+  installAuthFetchGuard,
+  logoutAndRedirect,
+  redirectToLogin,
+  ROLE_LABELS,
+  startIdleMonitor,
+} from '/session.js';
+
+installAuthFetchGuard();
+
 const els = {
-  loginView: document.getElementById('login-view'),
   panelView: document.getElementById('panel-view'),
-  loginForm: document.getElementById('login-form'),
-  loginUser: document.getElementById('login-user'),
-  loginPass: document.getElementById('login-pass'),
-  loginError: document.getElementById('login-error'),
+  userName: document.getElementById('admin-user-name'),
+  userRole: document.getElementById('admin-user-role'),
   btnLogout: document.getElementById('btn-logout'),
   mustChangeBanner: document.getElementById('must-change-banner'),
+  tabButtons: Array.from(document.querySelectorAll('.tab-btn')),
+  tabPanels: {
+    schema: document.getElementById('tab-panel-schema'),
+    logs: document.getElementById('tab-panel-logs'),
+    admin: document.getElementById('tab-panel-admin'),
+    password: document.getElementById('tab-panel-password'),
+  },
+  tabBtnAdmin: document.getElementById('tab-btn-admin'),
   versionBadge: document.getElementById('schema-version-badge'),
   countsBadge: document.getElementById('schema-counts-badge'),
   btnAddGroup: document.getElementById('btn-add-group'),
   btnSaveSchema: document.getElementById('btn-save-schema'),
   groupsContainer: document.getElementById('groups-container'),
+  logsFilterForm: document.getElementById('logs-filter-form'),
+  logActor: document.getElementById('log-filter-actor'),
+  logAction: document.getElementById('log-filter-action'),
+  logFrom: document.getElementById('log-filter-from'),
+  logTo: document.getElementById('log-filter-to'),
+  btnLogsClear: document.getElementById('btn-logs-clear'),
+  logsTbody: document.getElementById('logs-tbody'),
+  createUserForm: document.getElementById('create-user-form'),
+  newUsername: document.getElementById('new-u-username'),
+  newFullName: document.getElementById('new-u-fullname'),
+  newRole: document.getElementById('new-u-role'),
+  newPassword: document.getElementById('new-u-password'),
+  usersTbody: document.getElementById('users-tbody'),
+  settingsForm: document.getElementById('settings-form'),
+  idleMinutes: document.getElementById('idle-timeout-minutes'),
+  purgeForm: document.getElementById('purge-form'),
+  purgeConfirmText: document.getElementById('purge-confirm-text'),
+  purgeAdminPass: document.getElementById('purge-admin-pass'),
   passwordForm: document.getElementById('password-form'),
   curPass: document.getElementById('cur-pass'),
   newPass: document.getElementById('new-pass'),
@@ -35,6 +69,8 @@ const COLOR_PRESETS = [
   { label: 'Azul COVID', value: '#DAE3F3' },
 ];
 
+let currentUser = null;
+let idleMonitor = null;
 let schemaState = {
   version: 1,
   groups: [],
@@ -46,7 +82,7 @@ function showToast(msg) {
   els.toast.textContent = msg;
   els.toast.classList.remove('is-hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.toast.classList.add('is-hidden'), 3200);
+  toastTimer = setTimeout(() => els.toast.classList.add('is-hidden'), 3400);
 }
 
 function makeUniqueSlug(prefix) {
@@ -336,10 +372,7 @@ function renderGroups() {
 
 async function loadSchema() {
   const res = await fetch('/api/admin/schema', { cache: 'no-store' });
-  if (res.status === 401) {
-    showLogin();
-    return;
-  }
+  if (!res.ok) return;
   const data = await res.json();
   schemaState.version = data.version;
   schemaState.groups = data.groups || [];
@@ -348,55 +381,262 @@ async function loadSchema() {
   renderGroups();
 }
 
-function showLogin() {
-  els.loginView.classList.remove('is-hidden');
-  els.panelView.classList.add('is-hidden');
-  els.btnLogout.classList.add('is-hidden');
-}
-
-function showPanel(mustChangePassword) {
-  els.loginView.classList.add('is-hidden');
-  els.panelView.classList.remove('is-hidden');
-  els.btnLogout.classList.remove('is-hidden');
-  els.mustChangeBanner.classList.toggle('is-hidden', !mustChangePassword);
-  loadSchema();
-}
-
-async function checkSession() {
-  const res = await fetch('/api/admin/me', { cache: 'no-store' });
-  const data = await res.json();
-  if (data.authenticated) {
-    showPanel(data.mustChangePassword);
-  } else {
-    showLogin();
-  }
-}
-
-els.loginForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  els.loginError.classList.add('is-hidden');
-  const res = await fetch('/api/admin/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      username: els.loginUser.value.trim(),
-      password: els.loginPass.value,
-    }),
+function formatDateTimeLocal(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString('es-BO', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
   });
-  const data = await res.json();
+}
+
+async function loadLogs() {
+  const params = new URLSearchParams();
+  params.set('limit', '200');
+  if (els.logActor.value.trim()) params.set('actor', els.logActor.value.trim());
+  if (els.logAction.value) params.set('action', els.logAction.value);
+  if (els.logFrom.value) params.set('from', els.logFrom.value);
+  if (els.logTo.value) params.set('to', els.logTo.value);
+
+  const res = await fetch(`/api/admin/logs?${params.toString()}`, { cache: 'no-store' });
   if (!res.ok) {
-    els.loginError.textContent = data.error || 'Error de autenticación';
-    els.loginError.classList.remove('is-hidden');
+    showToast('No se pudieron cargar los logs de auditoría.');
     return;
   }
-  els.loginPass.value = '';
-  showPanel(data.mustChangePassword);
-});
+  const data = await res.json();
+  const logs = Array.isArray(data.logs) ? data.logs : [];
+  const frag = document.createDocumentFragment();
 
-els.btnLogout.addEventListener('click', async () => {
-  await fetch('/api/admin/logout', { method: 'POST' });
-  showLogin();
-});
+  if (logs.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 8;
+    td.className = 'muted';
+    td.textContent = 'No hay registros de auditoría para los filtros seleccionados.';
+    tr.appendChild(td);
+    frag.appendChild(tr);
+  } else {
+    for (const item of logs) {
+      const tr = document.createElement('tr');
+
+      const tdId = document.createElement('td');
+      tdId.textContent = String(item.id);
+
+      const tdTime = document.createElement('td');
+      tdTime.style.whiteSpace = 'nowrap';
+      tdTime.textContent = formatDateTimeLocal(item.createdAt);
+
+      const tdActor = document.createElement('td');
+      tdActor.textContent = item.actorUsername || '—';
+
+      const tdRole = document.createElement('td');
+      tdRole.textContent = ROLE_LABELS[item.actorRole] || item.actorRole || '—';
+
+      const tdAction = document.createElement('td');
+      const code = document.createElement('code');
+      code.textContent = item.action;
+      tdAction.appendChild(code);
+
+      const tdSummary = document.createElement('td');
+      tdSummary.textContent = item.summary || '';
+
+      const tdDetails = document.createElement('td');
+      if (item.details && Object.keys(item.details).length > 0) {
+        const det = document.createElement('details');
+        const sum = document.createElement('summary');
+        sum.textContent = 'Ver JSON';
+        const pre = document.createElement('pre');
+        pre.className = 'log-details-pre';
+        pre.textContent = JSON.stringify(item.details, null, 2);
+        det.append(sum, pre);
+        tdDetails.appendChild(det);
+      } else {
+        tdDetails.textContent = '—';
+      }
+
+      const tdIp = document.createElement('td');
+      tdIp.textContent = item.ipAddress || '—';
+
+      tr.append(tdId, tdTime, tdActor, tdRole, tdAction, tdSummary, tdDetails, tdIp);
+      frag.appendChild(tr);
+    }
+  }
+  els.logsTbody.replaceChildren(frag);
+}
+
+function renderUsers(users) {
+  const frag = document.createDocumentFragment();
+  for (const u of users) {
+    const tr = document.createElement('tr');
+
+    const tdUser = document.createElement('td');
+    const strong = document.createElement('strong');
+    strong.textContent = u.username;
+    tdUser.appendChild(strong);
+    if (u.mustChangePassword) {
+      const note = document.createElement('div');
+      note.className = 'muted small';
+      note.textContent = 'Clave inicial';
+      tdUser.appendChild(note);
+    }
+
+    const tdName = document.createElement('td');
+    const nameIn = document.createElement('input');
+    nameIn.type = 'text';
+    nameIn.className = 'ctrl ctrl-sm';
+    nameIn.value = u.fullName || '';
+    tdName.appendChild(nameIn);
+
+    const tdRole = document.createElement('td');
+    const roleSel = document.createElement('select');
+    roleSel.className = 'ctrl ctrl-sm';
+    for (const [val, label] of Object.entries(ROLE_LABELS)) {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = label;
+      roleSel.appendChild(opt);
+    }
+    roleSel.value = u.role;
+    if (currentUser && u.username === currentUser.username) {
+      roleSel.disabled = true;
+      roleSel.title = 'No puedes cambiar tu propio rol activo';
+    }
+    tdRole.appendChild(roleSel);
+
+    const tdActive = document.createElement('td');
+    const activeChk = document.createElement('input');
+    activeChk.type = 'checkbox';
+    activeChk.checked = Boolean(u.active);
+    if (currentUser && u.username === currentUser.username) {
+      activeChk.disabled = true;
+      activeChk.title = 'No puedes desactivar tu propia sesión';
+    }
+    tdActive.appendChild(activeChk);
+
+    const tdPass = document.createElement('td');
+    const passIn = document.createElement('input');
+    passIn.type = 'password';
+    passIn.className = 'ctrl ctrl-sm';
+    passIn.placeholder = 'Dejar vacío si no cambia';
+    passIn.autocomplete = 'new-password';
+    tdPass.appendChild(passIn);
+
+    const tdSave = document.createElement('td');
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'btn btn-secondary btn-sm';
+    saveBtn.textContent = 'Guardar';
+    saveBtn.addEventListener('click', async () => {
+      const payload = {
+        fullName: nameIn.value.trim(),
+        role: roleSel.value,
+        active: activeChk.checked,
+      };
+      if (passIn.value) {
+        if (passIn.value.length < 6) {
+          showToast('La nueva clave debe tener al menos 6 caracteres.');
+          return;
+        }
+        payload.newPassword = passIn.value;
+      }
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(u.username)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(out.error || 'No se pudo actualizar el usuario.');
+        return;
+      }
+      renderUsers(out.users || []);
+      showToast(`Usuario "${u.username}" actualizado.`);
+    });
+    tdSave.appendChild(saveBtn);
+
+    tr.append(tdUser, tdName, tdRole, tdActive, tdPass, tdSave);
+    frag.appendChild(tr);
+  }
+  els.usersTbody.replaceChildren(frag);
+}
+
+async function loadUsersAndSettings() {
+  if (currentUser?.role !== 'administrador') return;
+  const [uRes, sRes] = await Promise.all([
+    fetch('/api/admin/users', { cache: 'no-store' }),
+    fetch('/api/admin/settings', { cache: 'no-store' }),
+  ]);
+  if (uRes.ok) {
+    const uData = await uRes.json();
+    renderUsers(uData.users || []);
+  }
+  if (sRes.ok) {
+    const sData = await sRes.json();
+    if (sData.idleTimeoutMinutes) {
+      els.idleMinutes.value = String(sData.idleTimeoutMinutes);
+    }
+  }
+}
+
+function activateTab(tabName) {
+  for (const btn of els.tabButtons) {
+    const active = btn.dataset.tab === tabName;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  }
+  for (const [key, panel] of Object.entries(els.tabPanels)) {
+    panel.classList.toggle('is-hidden', key !== tabName);
+  }
+  if (tabName === 'logs') loadLogs();
+  if (tabName === 'admin') loadUsersAndSettings();
+}
+
+async function init() {
+  const res = await fetch('/api/auth/me', { cache: 'no-store' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.authenticated) {
+    redirectToLogin(data?.reason === 'timeout' ? 'timeout' : '');
+    return;
+  }
+
+  currentUser = data.user;
+  if (currentUser.role === 'registrador') {
+    window.location.replace('/');
+    return;
+  }
+
+  els.userName.textContent = currentUser.fullName || currentUser.username;
+  els.userRole.textContent = ROLE_LABELS[currentUser.role] || currentUser.role;
+  els.userRole.dataset.role = currentUser.role;
+  els.mustChangeBanner.classList.toggle('is-hidden', !currentUser.mustChangePassword);
+
+  const isAdmin = currentUser.role === 'administrador';
+  els.tabBtnAdmin.classList.toggle('is-hidden', !isAdmin);
+
+  els.panelView.classList.remove('is-hidden');
+
+  idleMonitor = startIdleMonitor({
+    timeoutMinutes: currentUser.idleTimeoutMinutes || 15,
+    onWarn: (secs) => showToast(`Sesión inactiva: se cerrará en ~${secs} s si no hay actividad.`),
+  });
+
+  await loadSchema();
+}
+
+for (const btn of els.tabButtons) {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    if (target === 'admin' && currentUser?.role !== 'administrador') return;
+    activateTab(target);
+  });
+}
+
+els.btnLogout.addEventListener('click', () => logoutAndRedirect('logout'));
 
 els.btnAddGroup.addEventListener('click', () => {
   const gId = makeUniqueSlug('grp');
@@ -426,13 +666,9 @@ els.btnSaveSchema.addEventListener('click', async () => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ groups: schemaState.groups }),
   });
-  if (res.status === 401) {
-    showLogin();
-    return;
-  }
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    showToast(data.error || 'Error al guardar esquema');
+    showToast(data.error || 'Error al guardar esquema.');
     return;
   }
   schemaState.version = data.version;
@@ -443,13 +679,93 @@ els.btnSaveSchema.addEventListener('click', async () => {
   showToast(`Esquema guardado (v${data.version}). Registros anteriores intactos.`);
 });
 
+els.logsFilterForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  loadLogs();
+});
+
+els.btnLogsClear.addEventListener('click', () => {
+  els.logActor.value = '';
+  els.logAction.value = '';
+  els.logFrom.value = '';
+  els.logTo.value = '';
+  loadLogs();
+});
+
+els.createUserForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const res = await fetch('/api/admin/users', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: els.newUsername.value.trim(),
+      fullName: els.newFullName.value.trim(),
+      role: els.newRole.value,
+      password: els.newPassword.value,
+    }),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    showToast(out.error || 'No se pudo crear el usuario.');
+    return;
+  }
+  els.createUserForm.reset();
+  renderUsers(out.users || []);
+  showToast('Usuario creado correctamente.');
+});
+
+els.settingsForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const mins = Number(els.idleMinutes.value);
+  const res = await fetch('/api/admin/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idleTimeoutMinutes: mins }),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    showToast(out.error || 'No se pudo guardar el tiempo de inactividad.');
+    return;
+  }
+  els.idleMinutes.value = String(out.idleTimeoutMinutes);
+  if (idleMonitor) idleMonitor.setTimeoutMinutes(out.idleTimeoutMinutes);
+  showToast(`Autologout configurado a ${out.idleTimeoutMinutes} minuto(s).`);
+});
+
+els.purgeForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const confirmText = els.purgeConfirmText.value.trim();
+  const password = els.purgeAdminPass.value;
+  if (confirmText !== 'BORRAR TODO') {
+    showToast('Debes escribir exactamente BORRAR TODO.');
+    return;
+  }
+  if (!window.confirm('CONFIRMACIÓN FINAL: ¿Eliminar TODOS los registros de pacientes? Los logs de auditoría se conservarán intactos.')) {
+    return;
+  }
+  const res = await fetch('/api/admin/purge-records', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmText, password }),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    showToast(out.error || 'No se pudo ejecutar la limpieza anual.');
+    return;
+  }
+  clearSensitiveLocalCache();
+  els.purgeForm.reset();
+  showToast(`Limpieza anual completada: ${out.deletedCount} registro(s) eliminado(s). Logs conservados.`);
+});
+
 els.passwordForm.addEventListener('submit', async (e) => {
   e.preventDefault();
+  els.passMsg.textContent = '';
   if (els.newPass.value !== els.repPass.value) {
     els.passMsg.textContent = 'Las contraseñas nuevas no coinciden.';
     return;
   }
-  const res = await fetch('/api/admin/password', {
+  const res = await fetch('/api/auth/password', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -457,7 +773,7 @@ els.passwordForm.addEventListener('submit', async (e) => {
       newPassword: els.newPass.value,
     }),
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     els.passMsg.textContent = data.error || 'No se pudo actualizar la contraseña.';
     return;
@@ -470,4 +786,4 @@ els.passwordForm.addEventListener('submit', async (e) => {
   showToast('Contraseña actualizada.');
 });
 
-checkSession();
+init();

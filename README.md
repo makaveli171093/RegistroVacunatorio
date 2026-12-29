@@ -21,10 +21,17 @@ Aplicación web sencilla en **una sola pantalla** para reemplazar la planilla me
   - **Exportar Excel (`.xlsx`):** Generador OpenXML nativo sin dependencias externas ni advertencias en Microsoft Excel, con colores originales, encabezados rotados, fórmulas `=SUM(...)`, filas `1:4` repetidas en cada página (`_xlnm.Print_Titles`), hoja **Oficio Horizontal (`paperSize="14"`)** y márgenes mínimos.
   - **Imprimir (`Ctrl+P`):** Configurado en CSS `@page` para hoja **Oficio Horizontal (`13in × 8.5in`)**, columnas estrechas, banner institucional y encabezados repetidos en cada página.
   - **Exportar CSV** y respaldo completo en **JSON** (exportación e importación).
-- **Panel Administrador separado (`/admin`):**
-  - Acceso protegido con usuario/contraseña (`scrypt` + cookie `HttpOnly`).
-  - Permite añadir, renombrar, cambiar color, reordenar y archivar/reactivar **Grupos** (ej. `7 A 49 AÑOS`), **Subgrupos** (ej. `ANTI TETÁNICA`) y **Dosis** (ej. `1, 2, 3, 4, 5`).
-  - Las claves internas de cada dosis (`dose.key`) son inmutables; agregar o archivar campos **no altera los registros guardados anteriormente**.
+- **Control de acceso, roles y seguridad (`/login` y `/admin`):**
+  - Toda la aplicación (planilla, reportes, exportaciones y panel admin) exige autenticación con usuario y contraseña (`scrypt` + cookie `HttpOnly`).
+  - **Tres categorías de usuario** validadas en servidor y frontend:
+    - `registrador`: Edición completa de registros de vacunación e informes/exportaciones (`Excel`, `CSV`, `Imprimir`). Sin acceso a `/admin`, edición de vacunas, logs ni configuración del servicio.
+    - `responsable`: Todo lo de `registrador` + edición de datos del servicio, edición de esquema de vacunas (**Grupos / Subgrupos / Dosis**), respaldos JSON y visualización de **Logs de Auditoría**.
+    - `administrador`: Control total — todo lo de los anteriores + gestión de usuarios (`crear`, `editar rol`, `desactivar`, `restablecer clave`), configuración de tiempo de **Autologout** (predeterminado `15` min) y opción de **Limpieza / Cierre Anual (1 de Enero)** para vaciar registros de pacientes manteniendo usuarios, esquema y logs intactos.
+  - **Auditoría inmutable (`audit_logs`):** Registra inicios/cierres de sesión, intentos fallidos, creación/modificación/eliminación de registros (con detalle de campos cambiados), cambios de vacunas, usuarios, exportaciones y cierres anuales. Protegida con trigger PostgreSQL (`BEFORE UPDATE OR DELETE`) que impide modificar o borrar logs de cualquier forma.
+  - **Autologout por inactividad:** Cierre automático de sesión por inactividad tanto en navegador como en servidor (`15` min por defecto, configurable de `1` a `1440` min por el Administrador).
+  - **Panel de gestión (`/admin`):**
+    - Permite añadir, renombrar, cambiar color, reordenar y archivar/reactivar **Grupos** (ej. `7 A 49 AÑOS`), **Subgrupos** (ej. `ANTI TETÁNICA`) y **Dosis** (ej. `1, 2, 3, 4, 5`).
+    - Las claves internas de cada dosis (`dose.key`) son inmutables; agregar o archivar campos **no altera los registros guardados anteriormente**.
 
 ---
 
@@ -38,12 +45,15 @@ REGISTRO VACUNAS SIMPLE/
 ├── shared/
 │   └── schema.js             # Esquema base (14 grupos, 79 dosis), cálculo de edad y helpers
 ├── public/
+│   ├── login.html            # Pantalla de inicio de sesión (/login)
+│   ├── login.js              # Lógica de acceso y avisos de cierre/inactividad
+│   ├── session.js            # Guardia 401, limpieza de caché al salir y monitor de autologout
 │   ├── index.html            # Planilla principal en una pantalla
 │   ├── styles.css            # Estilos sticky, grid horizontal e impresión Oficio
 │   ├── app.js                # Lógica de planilla, máscara yyyy-mm-dd, teclado y reportes
-│   ├── admin.html            # Pantalla separada de administración (/admin)
-│   ├── admin.css             # Estilos del panel administrador
-│   └── admin.js              # Login, cambio de contraseña y editor Grupo/Subgrupo/Dosis
+│   ├── admin.html            # Panel de gestión (vacunas, logs, usuarios, autologout, cierre anual)
+│   ├── admin.css             # Estilos del panel administrador y login
+│   └── admin.js              # Gestión de esquema, visor de logs, usuarios y cierre anual
 ├── assets/
 │   └── logo-cps.png          # Logo institucional extraído de la planilla original
 ├── deploy/
@@ -62,11 +72,12 @@ REGISTRO VACUNAS SIMPLE/
 
 Al iniciar `server.js`, [db.js](db.js) crea automáticamente las tablas si no existen:
 
-- `config`: datos institucionales editables (`regional`, `licenciada1`, `licenciada2`, `horario`).
+- `config`: datos institucionales editables (`regional`, `licenciada1`, `licenciada2`, `horario`) y configuración (`idle_timeout_minutes`, predeterminado `15`).
 - `vaccine_schema`: versión actual del esquema de vacunas (`schema_json` en `JSONB`).
 - `records`: pacientes registrados (`id`, `fecha`, `ci_celular`, `nombre`, `fecha_nacimiento`, `sex`, `nota`, `schema_version`, `created_at`, `updated_at`).
 - `record_doses`: dosis aplicadas por paciente (`record_id`, `dose_key`, `value`), con borrado en cascada y clave inmutable.
-- `admin_users` y `admin_sessions`: credenciales `scrypt` y sesiones del panel `/admin`.
+- `users` y `user_sessions`: usuarios con roles (`registrador`, `responsable`, `administrador`), hash `scrypt` y sesiones con expiración deslizante por inactividad.
+- `audit_logs`: bitácora inmutable (`id`, `created_at`, `actor_username`, `actor_role`, `action`, `entity_type`, `entity_id`, `summary`, `details_json`, `ip_address`) protegida con trigger PostgreSQL contra `UPDATE` y `DELETE`.
 
 *(Nota: Si existen respaldos previos en `data/vacunas.db` o `data/registro_vacunas.json` y la tabla `records` está vacía, `db.js` los migra automáticamente al arrancar).*
 
@@ -171,4 +182,5 @@ sudo -u postgres pg_dump -Fc registro_vacunas > /tmp/vacunas_$(date +%F).dump
 ## Seguridad
 
 - **Nunca** subas el archivo `.env` ni contraseñas reales al repositorio.
-- Usuario administrador inicial por defecto: `admin` / `admin1234` (configurable con `ADMIN_INIT_PASS` en `.env`). Cámbialo inmediatamente al ingresar por primera vez a `/admin`.
+- Usuario administrador inicial por defecto: `admin` / `admin1234` (configurable con `ADMIN_INIT_PASS` en `.env`). Cámbialo inmediatamente al ingresar por primera vez y crea usuarios individuales para cada `Registrador` y `Responsable`.
+- Los logs de auditoría (`audit_logs`) no pueden modificarse ni eliminarse desde la aplicación ni directamente vía SQL sin privilegios de superusuario para eliminar el trigger, y se conservan tras ejecutar el **Cierre Anual**.

@@ -1194,3 +1194,29 @@ tr.is-draft-row .row-del-btn {
     border-top: 1pt solid #334155;
   }
 }
+
+/* Sesión y roles en barra superior */
+.user-chip {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.role-pill {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.role-pill[data-role="responsable"] {
+  background: var(--accent-blue);
+}
+
+.role-pill[data-role="administrador"] {
+  background: #7c2d12;
+}

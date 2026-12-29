@@ -31,10 +31,21 @@
           <span class="meta-k">Horario:</span>
           <strong id="hdr-horario">08:00 A 14:00</strong>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-config" command="show-modal" commandfor="config-dialog">
+        <button type="button" class="btn btn-ghost btn-sm is-hidden" id="btn-config" command="show-modal" commandfor="config-dialog">
           Editar datos
         </button>
-        <a href="/admin" class="btn btn-ghost btn-sm" title="Administrar grupos, subgrupos y dosis">Admin</a>
+        <a href="/admin" id="btn-admin-link" class="btn btn-ghost btn-sm is-hidden" title="Panel de administración y auditoría">Admin</a>
+        <div class="meta-chip user-chip" id="user-chip" title="Usuario con sesión activa">
+          <span class="meta-k">Usuario:</span>
+          <strong id="hdr-user-name">—</strong>
+          <span class="role-pill" id="hdr-user-role"></span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-own-pass" command="show-modal" commandfor="own-pass-dialog">
+          Mi clave
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-logout" title="Cerrar sesión">
+          Salir
+        </button>
       </div>
     </header>
 
@@ -254,6 +265,35 @@
         <button type="button" class="btn btn-primary" command="close" commandfor="summary-dialog" autofocus>Cerrar</button>
       </div>
     </div>
+  </dialog>
+
+  <!-- Diálogo: Cambiar mi contraseña -->
+  <dialog id="own-pass-dialog" class="modal-dialog" aria-labelledby="own-pass-title" closedby="any">
+    <form method="dialog" id="own-pass-form" class="dialog-card dialog-card-sm">
+      <div class="dialog-header">
+        <h1 id="own-pass-title">Cambiar mi contraseña</h1>
+        <button type="button" class="btn-icon" command="close" commandfor="own-pass-dialog" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="form-field">
+          <label for="own-cur-pass">Contraseña actual</label>
+          <input type="password" id="own-cur-pass" class="ctrl" autocomplete="current-password" required autofocus />
+        </div>
+        <div class="form-field">
+          <label for="own-new-pass">Nueva contraseña (mín. 6 caracteres)</label>
+          <input type="password" id="own-new-pass" class="ctrl" minlength="6" autocomplete="new-password" required />
+        </div>
+        <div class="form-field">
+          <label for="own-rep-pass">Repetir nueva contraseña</label>
+          <input type="password" id="own-rep-pass" class="ctrl" minlength="6" autocomplete="new-password" required />
+        </div>
+        <p id="own-pass-err" class="muted is-hidden" role="alert"></p>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" command="close" commandfor="own-pass-dialog">Cancelar</button>
+        <button type="submit" class="btn btn-primary" value="save">Actualizar clave</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- Contenedor accesible para notificaciones (toast popover="manual" + live region) -->

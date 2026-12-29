@@ -33,7 +33,37 @@ try {
   process.exit(1);
 }
 
-const SESSION_COOKIE = 'vacunas_admin_session';
+const SESSION_COOKIE = 'vacunas_session';
+
+// Limitador de intentos fallidos de login (protección contra fuerza bruta)
+const loginFailures = new Map(); // key -> { count, resetAt }
+function checkLoginRateLimit(key) {
+  const now = Date.now();
+  const entry = loginFailures.get(key);
+  if (!entry || entry.resetAt < now) return { allowed: true };
+  if (entry.count >= 10) {
+    return { allowed: false, retrySec: Math.ceil((entry.resetAt - now) / 1000) };
+  }
+  return { allowed: true };
+}
+function recordLoginFailure(key) {
+  const now = Date.now();
+  const entry = loginFailures.get(key);
+  if (!entry || entry.resetAt < now) {
+    loginFailures.set(key, { count: 1, resetAt: now + 5 * 60 * 1000 });
+  } else {
+    entry.count += 1;
+  }
+}
+function clearLoginFailure(key) {
+  loginFailures.delete(key);
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return req.socket?.remoteAddress || '';
+}
 
 function parseCookies(req) {
   const header = req.headers.cookie || '';
@@ -48,9 +78,11 @@ function parseCookies(req) {
   return out;
 }
 
-async function getAdminFromReq(req) {
+async function getSessionFromReq(req) {
   const cookies = parseCookies(req);
-  return db.getAdminSession(cookies[SESSION_COOKIE]);
+  const token = cookies[SESSION_COOKIE];
+  if (!token) return { valid: false, reason: 'missing' };
+  return db.validateAndTouchSession(token, getClientIp(req));
 }
 
 function parseBody(req) {
@@ -86,6 +118,18 @@ function sendJson(res, status, data, extraHeaders = {}) {
     ...extraHeaders,
   });
   res.end(body);
+}
+
+function redirect(res, location, clearCookie = false) {
+  const headers = {
+    Location: location,
+    'Cache-Control': 'no-store',
+  };
+  if (clearCookie) {
+    headers['Set-Cookie'] = `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+  }
+  res.writeHead(302, headers);
+  res.end();
 }
 
 function getFiltersFromUrl(urlObj) {
@@ -178,9 +222,150 @@ const server = http.createServer(async (req, res) => {
   try {
     const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = urlObj.pathname;
+    const ip = getClientIp(req);
+
+    /* ---------------- Rutas públicas de salud y autenticación ---------------- */
 
     if (req.method === 'GET' && pathname === '/api/health') {
       return sendJson(res, 200, { ok: true, storage: 'postgresql' });
+    }
+
+    if (req.method === 'GET' && pathname === '/api/auth/me') {
+      const session = await getSessionFromReq(req);
+      if (!session.valid) {
+        return sendJson(
+          res,
+          200,
+          { authenticated: false, reason: session.reason },
+          session.reason === 'timeout'
+            ? { 'Set-Cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` }
+            : {}
+        );
+      }
+      return sendJson(res, 200, { authenticated: true, user: session.user });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/login') {
+      const body = await parseBody(req);
+      const userKey = `${ip}|${String(body.username || '').trim().toLowerCase()}`;
+      const limit = checkLoginRateLimit(userKey);
+      if (!limit.allowed) {
+        return sendJson(res, 429, {
+          error: `Demasiados intentos fallidos. Espera ${limit.retrySec} segundos antes de reintentar.`,
+        });
+      }
+
+      const auth = await db.authenticateUser(body.username, body.password, ip);
+      if (!auth.ok) {
+        recordLoginFailure(userKey);
+        return sendJson(res, 401, { error: auth.error });
+      }
+      clearLoginFailure(userKey);
+      return sendJson(
+        res,
+        200,
+        { authenticated: true, user: auth.user },
+        {
+          'Set-Cookie': `${SESSION_COOKIE}=${encodeURIComponent(auth.token)}; Path=/; HttpOnly; SameSite=Lax`,
+        }
+      );
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/logout') {
+      const cookies = parseCookies(req);
+      await db.logoutUser(cookies[SESSION_COOKIE], ip);
+      return sendJson(
+        res,
+        200,
+        { ok: true },
+        {
+          'Set-Cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
+        }
+      );
+    }
+
+    /* ---------------- Archivos públicos de Login / Assets ---------------- */
+
+    if (req.method === 'GET' && (pathname === '/login' || pathname === '/login.html')) {
+      return serveStaticFile(res, PUBLIC_DIR, 'login.html');
+    }
+    if (req.method === 'GET' && (pathname === '/login.js' || pathname === '/styles.css' || pathname === '/admin.css')) {
+      return serveStaticFile(res, PUBLIC_DIR, pathname.slice(1));
+    }
+    if (req.method === 'GET' && pathname.startsWith('/assets/')) {
+      return serveStaticFile(res, ASSETS_DIR, pathname.slice('/assets/'.length));
+    }
+
+    /* ---------------- Barrera de sesión obligatoria para todo lo demás ---------------- */
+
+    const session = await getSessionFromReq(req);
+
+    if (pathname.startsWith('/api/')) {
+      if (!session.valid) {
+        const headers =
+          session.reason === 'timeout'
+            ? { 'Set-Cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` }
+            : {};
+        return sendJson(
+          res,
+          401,
+          {
+            error:
+              session.reason === 'timeout'
+                ? 'Sesión cerrada por inactividad. Vuelve a iniciar sesión.'
+                : 'Acceso no autorizado. Inicia sesión.',
+            reason: session.reason,
+          },
+          headers
+        );
+      }
+    } else if (!session.valid) {
+      if (req.method === 'GET') {
+        const qs = new URLSearchParams();
+        if (session.reason === 'timeout') qs.set('reason', 'timeout');
+        if (pathname !== '/' && pathname !== '/index.html') qs.set('next', pathname);
+        const target = qs.toString() ? `/login?${qs.toString()}` : '/login';
+        return redirect(res, target, session.reason === 'timeout');
+      }
+      return sendJson(res, 401, { error: 'Acceso no autorizado.' });
+    }
+
+    const user = session.user;
+    const isRespOrAdmin = user && (user.role === 'responsable' || user.role === 'administrador');
+    const isAdmin = user && user.role === 'administrador';
+
+    /* ---------------- Páginas protegidas ---------------- */
+
+    if (req.method === 'GET' && !pathname.startsWith('/api/')) {
+      if (pathname === '/' || pathname === '/index.html') {
+        return serveStaticFile(res, PUBLIC_DIR, 'index.html');
+      }
+      if (pathname === '/admin' || pathname === '/admin/' || pathname === '/admin.html') {
+        if (!isRespOrAdmin) {
+          res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
+          return res.end(
+            '<!DOCTYPE html><html lang="es"><body style="font-family:sans-serif;padding:2rem"><h1>403 — Acceso restringido</h1><p>Tu categoría de usuario (<strong>registrador</strong>) no tiene permiso para acceder al panel de administración.</p><p><a href="/">← Volver a la planilla</a></p></body></html>'
+          );
+        }
+        return serveStaticFile(res, PUBLIC_DIR, 'admin.html');
+      }
+      if (pathname.startsWith('/shared/')) {
+        return serveStaticFile(res, SHARED_DIR, pathname.slice('/shared/'.length));
+      }
+      if (pathname === '/admin.js' && !isRespOrAdmin) {
+        res.writeHead(403);
+        return res.end('Forbidden');
+      }
+      return serveStaticFile(res, PUBLIC_DIR, pathname.slice(1));
+    }
+
+    /* ---------------- Rutas API autenticadas ---------------- */
+
+    if (req.method === 'POST' && pathname === '/api/auth/password') {
+      const body = await parseBody(req);
+      const result = await db.changeOwnPassword(user.username, body.currentPassword, body.newPassword, ip);
+      if (!result.ok) return sendJson(res, 400, { error: result.error });
+      return sendJson(res, 200, { ok: true });
     }
 
     if (req.method === 'GET' && pathname === '/api/bootstrap') {
@@ -191,6 +376,7 @@ const server = http.createServer(async (req, res) => {
         db.listRecords(filters),
       ]);
       return sendJson(res, 200, {
+        user,
         config,
         schema: {
           version: schema.version,
@@ -201,12 +387,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (req.method === 'PUT' && pathname === '/api/config') {
-      const body = await parseBody(req);
-      return sendJson(res, 200, await db.updateConfig(body));
-    }
-
-    /* ---------------- Registros ---------------- */
+    /* ---------------- Registros e Informes (Registrador, Responsable, Admin) ---------------- */
 
     if (req.method === 'GET' && pathname === '/api/records') {
       return sendJson(res, 200, await db.listRecords(getFiltersFromUrl(urlObj)));
@@ -214,7 +395,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/records') {
       const body = await parseBody(req);
-      const saved = await db.upsertRecord(body);
+      const saved = await db.upsertRecord(body, null, user, ip);
       return sendJson(res, 201, saved);
     }
 
@@ -224,27 +405,16 @@ const server = http.createServer(async (req, res) => {
       if (!(await db.getRecordById(id))) {
         return sendJson(res, 404, { error: 'Registro no encontrado' });
       }
-      const updated = await db.upsertRecord(body, id);
+      const updated = await db.upsertRecord(body, id, user, ip);
       return sendJson(res, 200, updated);
     }
 
     if (req.method === 'DELETE' && pathname.startsWith('/api/records/')) {
       const id = decodeURIComponent(pathname.slice('/api/records/'.length));
-      const deleted = await db.deleteRecord(id);
+      const deleted = await db.deleteRecord(id, user, ip);
       if (!deleted) return sendJson(res, 404, { error: 'Registro no encontrado' });
       return sendJson(res, 200, { ok: true, id });
     }
-
-    if (req.method === 'POST' && pathname === '/api/records/import') {
-      const body = await parseBody(req);
-      if (!Array.isArray(body.records)) {
-        return sendJson(res, 400, { error: 'Se esperaba un arreglo records' });
-      }
-      const merged = await db.importRecords(body.records, body.mode === 'replace' ? 'replace' : 'merge');
-      return sendJson(res, 200, { count: merged.length, records: merged });
-    }
-
-    /* ---------------- Reportes Históricos y Exportaciones ---------------- */
 
     if (req.method === 'GET' && pathname === '/api/reports/summary') {
       const filters = getFiltersFromUrl(urlObj);
@@ -261,6 +431,15 @@ const server = http.createServer(async (req, res) => {
       const [report, config] = await Promise.all([db.getReportData(filters), db.getConfig()]);
       const label = formatFilterLabel(filters);
       const xlsxBuf = buildXlsxBuffer(report.records, config, `Periodo: ${label}`, report.groups);
+      await db.logEvent({
+        actorUsername: user.username,
+        actorRole: user.role,
+        action: 'EXPORT_XLSX',
+        entityType: 'report',
+        entityId: label,
+        summary: `Descargó Excel (.xlsx) del periodo ${label} (${report.records.length} registros)`,
+        ip,
+      });
       const filename = `registro_vacunas_${label.replace(/[^a-zA-Z0-9_-]/g, '_')}.xlsx`;
       res.writeHead(200, {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -274,6 +453,15 @@ const server = http.createServer(async (req, res) => {
       const report = await db.getReportData(filters);
       const label = formatFilterLabel(filters);
       const csv = buildCsv(report.records, report.groups);
+      await db.logEvent({
+        actorUsername: user.username,
+        actorRole: user.role,
+        action: 'EXPORT_CSV',
+        entityType: 'report',
+        entityId: label,
+        summary: `Descargó CSV del periodo ${label} (${report.records.length} registros)`,
+        ip,
+      });
       const filename = `registro_vacunas_${label.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`;
       res.writeHead(200, {
         'Content-Type': 'text/csv; charset=utf-8',
@@ -282,12 +470,30 @@ const server = http.createServer(async (req, res) => {
       return res.end(csv);
     }
 
+    /* ---------------- Operaciones de Responsable y Administrador ---------------- */
+
+    if (req.method === 'PUT' && pathname === '/api/config') {
+      if (!isRespOrAdmin) return sendJson(res, 403, { error: 'Requiere rol Responsable o Administrador.' });
+      const body = await parseBody(req);
+      return sendJson(res, 200, await db.updateConfig(body, user, ip));
+    }
+
     if (req.method === 'GET' && pathname === '/api/export/json') {
+      if (!isRespOrAdmin) return sendJson(res, 403, { error: 'Requiere rol Responsable o Administrador.' });
       const [config, schema, records] = await Promise.all([
         db.getConfig(),
         db.getSchema(),
         db.listRecords(),
       ]);
+      await db.logEvent({
+        actorUsername: user.username,
+        actorRole: user.role,
+        action: 'EXPORT_JSON',
+        entityType: 'backup',
+        entityId: 'full',
+        summary: `Descargó respaldo JSON completo (${records.length} registros)`,
+        ip,
+      });
       const payload = JSON.stringify({ config, schema, records }, null, 2);
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
@@ -296,85 +502,89 @@ const server = http.createServer(async (req, res) => {
       return res.end(payload);
     }
 
-    /* ---------------- Autenticación y Esquema Administrador ---------------- */
-
-    if (req.method === 'GET' && pathname === '/api/admin/me') {
-      const session = await getAdminFromReq(req);
-      if (!session) return sendJson(res, 200, { authenticated: false });
-      return sendJson(res, 200, { authenticated: true, ...session });
-    }
-
-    if (req.method === 'POST' && pathname === '/api/admin/login') {
+    if (req.method === 'POST' && pathname === '/api/records/import') {
+      if (!isRespOrAdmin) return sendJson(res, 403, { error: 'Requiere rol Responsable o Administrador.' });
       const body = await parseBody(req);
-      const session = await db.authenticateAdmin(body.username, body.password);
-      if (!session) {
-        return sendJson(res, 401, { error: 'Usuario o contraseña incorrectos' });
+      if (!Array.isArray(body.records)) {
+        return sendJson(res, 400, { error: 'Se esperaba un arreglo records' });
       }
-      return sendJson(
-        res,
-        200,
-        { authenticated: true, username: session.username, mustChangePassword: session.mustChangePassword },
-        {
-          'Set-Cookie': `${SESSION_COOKIE}=${encodeURIComponent(session.token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200`,
-        }
-      );
-    }
-
-    if (req.method === 'POST' && pathname === '/api/admin/logout') {
-      const cookies = parseCookies(req);
-      await db.logoutAdmin(cookies[SESSION_COOKIE]);
-      return sendJson(
-        res,
-        200,
-        { ok: true },
-        {
-          'Set-Cookie': `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
-        }
-      );
-    }
-
-    if (req.method === 'POST' && pathname === '/api/admin/password') {
-      const session = await getAdminFromReq(req);
-      if (!session) return sendJson(res, 401, { error: 'Sesión requerida' });
-      const body = await parseBody(req);
-      const result = await db.changeAdminPassword(session.username, body.currentPassword, body.newPassword);
-      if (!result.ok) return sendJson(res, 400, { error: result.error });
-      return sendJson(res, 200, { ok: true });
+      const merged = await db.importRecords(body.records, body.mode === 'replace' ? 'replace' : 'merge', user, ip);
+      return sendJson(res, 200, { count: merged.length, records: merged });
     }
 
     if (req.method === 'GET' && pathname === '/api/admin/schema') {
-      const session = await getAdminFromReq(req);
-      if (!session) return sendJson(res, 401, { error: 'Sesión requerida' });
+      if (!isRespOrAdmin) return sendJson(res, 403, { error: 'Requiere rol Responsable o Administrador.' });
       return sendJson(res, 200, await db.getSchema());
     }
 
     if (req.method === 'PUT' && pathname === '/api/admin/schema') {
-      const session = await getAdminFromReq(req);
-      if (!session) return sendJson(res, 401, { error: 'Sesión requerida' });
+      if (!isRespOrAdmin) return sendJson(res, 403, { error: 'Requiere rol Responsable o Administrador.' });
       const body = await parseBody(req);
       if (!Array.isArray(body.groups) || body.groups.length === 0) {
         return sendJson(res, 400, { error: 'El esquema debe contener al menos un grupo' });
       }
-      const saved = await db.saveSchema(body.groups);
+      const saved = await db.saveSchema(body.groups, user, ip);
       return sendJson(res, 200, saved);
     }
 
-    /* ---------------- Archivos estáticos ---------------- */
+    if (req.method === 'GET' && pathname === '/api/admin/logs') {
+      if (!isRespOrAdmin) return sendJson(res, 403, { error: 'Requiere rol Responsable o Administrador.' });
+      const logs = await db.listAuditLogs({
+        limit: urlObj.searchParams.get('limit') || 200,
+        offset: urlObj.searchParams.get('offset') || 0,
+        actor: urlObj.searchParams.get('actor') || '',
+        action: urlObj.searchParams.get('action') || '',
+        from: urlObj.searchParams.get('from') || '',
+        to: urlObj.searchParams.get('to') || '',
+      });
+      return sendJson(res, 200, { logs });
+    }
 
-    if (req.method === 'GET') {
-      if (pathname === '/' || pathname === '/index.html') {
-        return serveStaticFile(res, PUBLIC_DIR, 'index.html');
+    /* ---------------- Operaciones exclusivas de Administrador ---------------- */
+
+    if (req.method === 'GET' && pathname === '/api/admin/users') {
+      if (!isAdmin) return sendJson(res, 403, { error: 'Solo el Administrador puede gestionar usuarios.' });
+      return sendJson(res, 200, { users: await db.listUsers() });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/users') {
+      if (!isAdmin) return sendJson(res, 403, { error: 'Solo el Administrador puede crear usuarios.' });
+      const body = await parseBody(req);
+      const result = await db.createUser(body, user, ip);
+      if (!result.ok) return sendJson(res, 400, { error: result.error });
+      return sendJson(res, 201, { ok: true, users: await db.listUsers() });
+    }
+
+    if (req.method === 'PUT' && pathname.startsWith('/api/admin/users/')) {
+      if (!isAdmin) return sendJson(res, 403, { error: 'Solo el Administrador puede editar usuarios.' });
+      const targetUsername = decodeURIComponent(pathname.slice('/api/admin/users/'.length));
+      const body = await parseBody(req);
+      const result = await db.updateUser(targetUsername, body, user, ip);
+      if (!result.ok) return sendJson(res, 400, { error: result.error });
+      return sendJson(res, 200, { ok: true, users: await db.listUsers() });
+    }
+
+    if (req.method === 'GET' && pathname === '/api/admin/settings') {
+      if (!isAdmin) return sendJson(res, 403, { error: 'Solo el Administrador puede ver esta configuración.' });
+      return sendJson(res, 200, { idleTimeoutMinutes: await db.getIdleTimeoutMinutes() });
+    }
+
+    if (req.method === 'PUT' && pathname === '/api/admin/settings') {
+      if (!isAdmin) return sendJson(res, 403, { error: 'Solo el Administrador puede modificar el tiempo de autologout.' });
+      const body = await parseBody(req);
+      const minutes = await db.setIdleTimeoutMinutes(body.idleTimeoutMinutes, user, ip);
+      return sendJson(res, 200, { idleTimeoutMinutes: minutes });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/admin/purge-records') {
+      if (!isAdmin) return sendJson(res, 403, { error: 'Solo el Administrador puede borrar toda la base de registros.' });
+      const body = await parseBody(req);
+      if (String(body.confirmText || '').trim().toUpperCase() !== 'BORRAR TODO') {
+        return sendJson(res, 400, { error: 'Debes escribir exactamente "BORRAR TODO" para confirmar.' });
       }
-      if (pathname === '/admin' || pathname === '/admin/' || pathname === '/admin.html') {
-        return serveStaticFile(res, PUBLIC_DIR, 'admin.html');
-      }
-      if (pathname.startsWith('/shared/')) {
-        return serveStaticFile(res, SHARED_DIR, pathname.slice('/shared/'.length));
-      }
-      if (pathname.startsWith('/assets/')) {
-        return serveStaticFile(res, ASSETS_DIR, pathname.slice('/assets/'.length));
-      }
-      return serveStaticFile(res, PUBLIC_DIR, pathname.slice(1));
+      const result = await db.purgeAllRecords(user, body.password, ip);
+      if (!result.ok) return sendJson(res, 401, { error: result.error });
+      return sendJson(res, 200, result);
     }
 
     res.writeHead(405);
@@ -396,5 +606,5 @@ server.on('error', (err) => {
 server.listen(PORT, HOST, () => {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(path.join(DATA_DIR, 'server.pid'), String(process.pid), 'utf8');
-  console.log(`Registro de Vacunas (PostgreSQL) activo en http://127.0.0.1:${PORT} (red local: http://<IP>:${PORT})`);
+  console.log(`Registro de Vacunas (PostgreSQL + Seguridad RBAC) activo en http://127.0.0.1:${PORT}`);
 });

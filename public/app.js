@@ -13,7 +13,20 @@ import {
 const LS_RECORDS_KEY = 'cps_vacunas_records_v1';
 const LS_CONFIG_KEY = 'cps_vacunas_config_v1';
 
+import {
+  clearSensitiveLocalCache,
+  installAuthFetchGuard,
+  logoutAndRedirect,
+  redirectToLogin,
+  ROLE_LABELS,
+  startIdleMonitor,
+} from '/session.js';
+
+installAuthFetchGuard();
+
 const state = {
+  user: null,
+  idleMonitor: null,
   storageMode: 'disk', // 'disk' | 'local'
   config: { ...DEFAULT_CONFIG },
   groups: getActiveSchemaGroups(VACCINE_GROUPS),
@@ -277,9 +290,21 @@ function setSaveBadge(status) {
 async function loadBootstrap() {
   try {
     const res = await fetch('/api/bootstrap', { cache: 'no-store' });
+    if (res.status === 401) {
+      let reason = '';
+      try {
+        const errData = await res.json();
+        if (errData?.reason === 'timeout') reason = 'timeout';
+      } catch {
+        // ignore
+      }
+      redirectToLogin(reason);
+      return;
+    }
     if (!res.ok) throw new Error('API no disponible');
     const data = await res.json();
     state.storageMode = 'disk';
+    state.user = data.user || null;
     state.config = { ...DEFAULT_CONFIG, ...(data.config || {}) };
     if (data.schema?.allGroups) {
       state.allGroups = data.schema.allGroups;
@@ -294,7 +319,13 @@ async function loadBootstrap() {
     }
     localStorage.setItem(LS_CONFIG_KEY, JSON.stringify(state.config));
     localStorage.setItem(LS_RECORDS_KEY, JSON.stringify(state.records));
+    applyUserRoleUI();
   } catch {
+    if (!state.user) {
+      clearSensitiveLocalCache();
+      redirectToLogin();
+      return;
+    }
     state.storageMode = 'local';
     try {
       const savedCfg = JSON.parse(localStorage.getItem(LS_CONFIG_KEY) || 'null');
@@ -307,6 +338,41 @@ async function loadBootstrap() {
     }
   }
   setSaveBadge('saved');
+}
+
+function applyUserRoleUI() {
+  const user = state.user;
+  if (!user) return;
+  const userNameEl = document.getElementById('hdr-user-name');
+  const userRoleEl = document.getElementById('hdr-user-role');
+  const adminLinkEl = document.getElementById('btn-admin-link');
+  const cfgBtnEl = document.getElementById('btn-config');
+
+  if (userNameEl) userNameEl.textContent = user.fullName || user.username;
+  if (userRoleEl) {
+    userRoleEl.textContent = ROLE_LABELS[user.role] || user.role;
+    userRoleEl.dataset.role = user.role;
+  }
+
+  const isRespOrAdmin = user.role === 'responsable' || user.role === 'administrador';
+  if (cfgBtnEl) cfgBtnEl.classList.toggle('is-hidden', !isRespOrAdmin);
+  if (adminLinkEl) {
+    adminLinkEl.classList.toggle('is-hidden', !isRespOrAdmin);
+    adminLinkEl.textContent = user.role === 'administrador' ? 'Admin / Seguridad' : 'Vacunas y Logs';
+  }
+
+  if (user.mustChangePassword) {
+    showToast('Seguridad: cambia tu contraseña inicial desde "Mi clave".');
+  }
+
+  if (!state.idleMonitor) {
+    state.idleMonitor = startIdleMonitor({
+      timeoutMinutes: user.idleTimeoutMinutes || 15,
+      onWarn: (secs) => showToast(`Sesión inactiva: se cerrará en ~${secs} s si no registras actividad.`),
+    });
+  } else {
+    state.idleMonitor.setTimeoutMinutes(user.idleTimeoutMinutes || 15);
+  }
 }
 
 function syncLocalStorage() {
@@ -351,6 +417,10 @@ async function flushRecordSync(record) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(record),
       });
+      if (res.status === 401) {
+        redirectToLogin('timeout');
+        return;
+      }
       if (!res.ok) throw new Error('Error al guardar');
       await res.json();
       st.createdOnServer = true;
@@ -1693,6 +1763,57 @@ async function init() {
       els.importJsonInput.value = '';
     }
   });
+
+  const btnLogout = document.getElementById('btn-logout');
+  if (btnLogout) {
+    btnLogout.addEventListener('click', () => logoutAndRedirect('logout'));
+  }
+
+  const ownPassDialog = document.getElementById('own-pass-dialog');
+  const ownPassForm = document.getElementById('own-pass-form');
+  const ownPassErr = document.getElementById('own-pass-err');
+  if (ownPassForm && ownPassDialog) {
+    ownPassForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (ownPassErr) {
+        ownPassErr.textContent = '';
+        ownPassErr.classList.add('is-hidden');
+      }
+      const cur = document.getElementById('own-cur-pass').value;
+      const next = document.getElementById('own-new-pass').value;
+      const rep = document.getElementById('own-rep-pass').value;
+      if (next.length < 6) {
+        ownPassErr.textContent = 'La nueva contraseña debe tener al menos 6 caracteres.';
+        ownPassErr.classList.remove('is-hidden');
+        return;
+      }
+      if (next !== rep) {
+        ownPassErr.textContent = 'Las contraseñas nuevas no coinciden.';
+        ownPassErr.classList.remove('is-hidden');
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentPassword: cur, newPassword: next }),
+        });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          ownPassErr.textContent = out.error || 'No se pudo cambiar la contraseña.';
+          ownPassErr.classList.remove('is-hidden');
+          return;
+        }
+        ownPassForm.reset();
+        ownPassDialog.close();
+        if (state.user) state.user.mustChangePassword = false;
+        showToast('Contraseña actualizada correctamente.');
+      } catch {
+        ownPassErr.textContent = 'Error de conexión con el servidor.';
+        ownPassErr.classList.remove('is-hidden');
+      }
+    });
+  }
 }
 
 init();
