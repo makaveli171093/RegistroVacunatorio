@@ -1,0 +1,17 @@
+[Unit]
+Description=Registro de Vacunacion (Node.js + PostgreSQL)
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/registro-vacunas
+EnvironmentFile=/opt/registro-vacunas/.env
+ExecStart=/usr/bin/node /opt/registro-vacunas/server.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

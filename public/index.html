@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Registro de Vacunación — Caja Petrolera de Salud</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barra institucional compacta -->
+    <header class="top-header">
+      <div class="brand-block">
+        <img src="/assets/logo-cps.png" alt="Logo Caja Petrolera de Salud" class="brand-logo" width="44" height="44" />
+        <div class="brand-text">
+          <div class="brand-org" id="hdr-org">CAJA PETROLERA DE SALUD · DEPARTAMENTAL - LA PAZ</div>
+          <h1 class="brand-title" id="hdr-title">REGISTRO DE VACUNACIÓN DENTRO DEL SERVICIO</h1>
+        </div>
+      </div>
+
+      <div class="meta-strip">
+        <div class="meta-chip" title="Regional">
+          <span class="meta-k">Regional:</span>
+          <strong id="hdr-regional">LA PAZ</strong>
+        </div>
+        <div class="meta-chip" title="Licenciada responsable">
+          <span class="meta-k">Lic.:</span>
+          <strong id="hdr-licenciada">NORAH LIMACHI Q.</strong>
+        </div>
+        <div class="meta-chip" title="Horario de atención">
+          <span class="meta-k">Horario:</span>
+          <strong id="hdr-horario">08:00 A 14:00</strong>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-config" command="show-modal" commandfor="config-dialog">
+          Editar datos
+        </button>
+        <a href="/admin" class="btn btn-ghost btn-sm" title="Administrar grupos, subgrupos y dosis">Admin</a>
+      </div>
+    </header>
+
+    <!-- Barra de controles en una sola línea -->
+    <section class="toolbar" aria-label="Controles del registro">
+      <div class="toolbar-group">
+        <div class="segmented" role="group" aria-label="Filtro de período">
+          <button type="button" class="seg-btn is-active" data-mode="today" id="mode-today">Hoy</button>
+          <button type="button" class="seg-btn" data-mode="month" id="mode-month">Mes</button>
+          <button type="button" class="seg-btn" data-mode="range" id="mode-range">Rango</button>
+          <button type="button" class="seg-btn" data-mode="all" id="mode-all">Todo</button>
+        </div>
+
+        <label class="inline-field" id="wrap-date-picker">
+          <span class="inline-label">Fecha</span>
+          <input type="date" id="filter-date" class="ctrl ctrl-sm" />
+        </label>
+
+        <label class="inline-field is-hidden" id="wrap-month-picker">
+          <span class="inline-label">Mes</span>
+          <input type="month" id="filter-month" class="ctrl ctrl-sm" />
+        </label>
+
+        <div class="inline-field is-hidden" id="wrap-range-picker">
+          <label class="inline-field">
+            <span class="inline-label">Desde</span>
+            <input type="date" id="filter-from" class="ctrl ctrl-sm" />
+          </label>
+          <label class="inline-field">
+            <span class="inline-label">Hasta</span>
+            <input type="date" id="filter-to" class="ctrl ctrl-sm" />
+          </label>
+        </div>
+
+        <search class="search-box">
+          <label for="search-input" class="visually-hidden">Buscar por nombre o C.I./celular</label>
+          <input
+            type="search"
+            id="search-input"
+            class="ctrl ctrl-sm"
+            placeholder="Buscar nombre o C.I. / celular..."
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+          />
+        </search>
+      </div>
+
+      <div class="toolbar-group toolbar-actions">
+        <div class="stats-inline" aria-live="polite">
+          <span class="stat-pill"><strong id="stat-patients">0</strong> pac.</span>
+          <span class="stat-pill"><strong id="stat-doses">0</strong> dosis</span>
+          <span class="stat-pill">F: <strong id="stat-f">0</strong> · M: <strong id="stat-m">0</strong></span>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="btn-new-row" title="Atajo: Alt + N">
+          + Nuevo paciente
+        </button>
+
+        <button type="button" class="btn btn-secondary" id="btn-summary" command="show-modal" commandfor="summary-dialog">
+          Resumen
+        </button>
+
+        <button type="button" class="btn btn-secondary" id="btn-reports" command="show-modal" commandfor="reports-dialog">
+          Reportes
+        </button>
+
+        <div class="export-group">
+          <button type="button" class="btn btn-secondary" id="btn-export-excel" title="Descargar hoja Excel con colores y totales">
+            Exportar Excel
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-export-csv" title="Descargar CSV">
+            CSV
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-print" title="Imprimir vista actual">
+            Imprimir
+          </button>
+        </div>
+
+        <span class="save-badge" id="save-status" title="Estado de almacenamiento">Guardado</span>
+      </div>
+    </section>
+
+    <!-- Atajos rápidos para saltar horizontalmente a cualquier grupo de vacunas -->
+    <nav class="jump-bar" aria-label="Saltar a grupo de vacunas">
+      <span class="jump-label">Ir a grupo:</span>
+      <div class="jump-pills" id="jump-pills"></div>
+      <span class="jump-hint">Clic o tecla <kbd>1</kbd>/<kbd>Espacio</kbd> marca dosis · Flechas navegan en horizontal</span>
+    </nav>
+
+    <!-- Única tabla horizontal con encabezados fijos (arriba), datos del paciente fijos (izquierda) y totales fijos (abajo) -->
+    <main class="grid-stage">
+      <div tabindex="0" role="region" aria-labelledby="hdr-title" class="table-wrapper" id="table-wrapper">
+        <table class="vaccine-table" id="vaccine-table">
+          <colgroup id="table-colgroup"></colgroup>
+          <thead id="table-head"></thead>
+          <tbody id="table-body"></tbody>
+          <tfoot id="table-foot"></tfoot>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <!-- Diálogo: Configuración del servicio -->
+  <dialog id="config-dialog" class="modal-dialog" aria-labelledby="config-title" closedby="any">
+    <form method="dialog" id="config-form" class="dialog-card">
+      <div class="dialog-header">
+        <h1 id="config-title">Datos del Servicio</h1>
+        <button type="button" class="btn-icon" command="close" commandfor="config-dialog" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="form-field">
+          <label for="cfg-regional">Regional</label>
+          <input type="text" id="cfg-regional" name="regional" class="ctrl" required autofocus />
+        </div>
+        <div class="form-field">
+          <label for="cfg-lic1">Licenciada responsable (1)</label>
+          <input type="text" id="cfg-lic1" name="licenciada1" class="ctrl" required />
+        </div>
+        <div class="form-field">
+          <label for="cfg-lic2">Licenciada responsable (2) — opcional</label>
+          <input type="text" id="cfg-lic2" name="licenciada2" class="ctrl" />
+        </div>
+        <div class="form-field">
+          <label for="cfg-horario">Horario</label>
+          <input type="text" id="cfg-horario" name="horario" class="ctrl" required />
+        </div>
+
+        <hr class="divider" />
+        <div class="backup-row">
+          <span class="backup-label">Respaldo JSON:</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">Descargar respaldo</button>
+          <label class="btn btn-ghost btn-sm file-btn">
+            Importar JSON
+            <input type="file" id="import-json-input" accept="application/json,.json" class="visually-hidden" />
+          </label>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-ghost" command="close" commandfor="config-dialog">Cancelar</button>
+        <button type="submit" class="btn btn-primary" value="save">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: Confirmar eliminación de registro -->
+  <dialog id="delete-dialog" class="modal-dialog" aria-labelledby="delete-title">
+    <form method="dialog" class="dialog-card dialog-card-sm">
+      <div class="dialog-header">
+        <h1 id="delete-title">Eliminar registro</h1>
+      </div>
+      <div class="dialog-body">
+        <p id="delete-desc">¿Desea eliminar este registro de vacunación? Esta acción no se puede deshacer.</p>
+      </div>
+      <div class="dialog-footer">
+        <button type="submit" value="cancel" class="btn btn-ghost" autofocus>Cancelar</button>
+        <button type="submit" value="confirm" class="btn btn-danger">Eliminar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Diálogo: Reportes históricos por mes o rango de fechas -->
+  <dialog id="reports-dialog" class="modal-dialog" aria-labelledby="reports-title" closedby="any">
+    <div class="dialog-card dialog-card-lg">
+      <div class="dialog-header">
+        <h1 id="reports-title">Reportes Históricos (Mes o Rango de Fechas)</h1>
+        <button type="button" class="btn-icon" command="close" commandfor="reports-dialog" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="dialog-body">
+        <div class="report-controls">
+          <div class="segmented" role="group" aria-label="Tipo de reporte">
+            <button type="button" class="seg-btn is-active" id="rep-mode-month">Por Mes</button>
+            <button type="button" class="seg-btn" id="rep-mode-range">Rango de fechas</button>
+          </div>
+          <label class="inline-field" id="rep-wrap-month">
+            <span class="inline-label">Mes</span>
+            <input type="month" id="rep-month" class="ctrl ctrl-sm" />
+          </label>
+          <div class="inline-field is-hidden" id="rep-wrap-range">
+            <label class="inline-field">
+              <span class="inline-label">Desde</span>
+              <input type="date" id="rep-from" class="ctrl ctrl-sm" />
+            </label>
+            <label class="inline-field">
+              <span class="inline-label">Hasta</span>
+              <input type="date" id="rep-to" class="ctrl ctrl-sm" />
+            </label>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="rep-refresh">Generar</button>
+        </div>
+
+        <div id="rep-kpis" class="report-kpis"></div>
+        <div id="rep-body"></div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary" id="rep-apply-grid">Ver en planilla</button>
+        <button type="button" class="btn btn-secondary" id="rep-export-csv">Descargar CSV</button>
+        <button type="button" class="btn btn-primary" id="rep-export-xlsx">Descargar Excel (.xlsx)</button>
+        <button type="button" class="btn btn-ghost" command="close" commandfor="reports-dialog">Cerrar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Diálogo: Resumen rápido de dosis del filtro actual -->
+  <dialog id="summary-dialog" class="modal-dialog" aria-labelledby="summary-title" closedby="any">
+    <div class="dialog-card dialog-card-lg">
+      <div class="dialog-header">
+        <h1 id="summary-title">Resumen de Vacunación</h1>
+        <button type="button" class="btn-icon" command="close" commandfor="summary-dialog" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="dialog-body" id="summary-body"></div>
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-primary" command="close" commandfor="summary-dialog" autofocus>Cerrar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Contenedor accesible para notificaciones (toast popover="manual" + live region) -->
+  <div id="toast-region" class="toast-region" role="region" aria-label="Notificaciones"></div>
+  <p class="visually-hidden">Anuncios del sistema</p>
+  <div id="sr-live" class="visually-hidden" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Administración de Campos — Registro de Vacunación</title>
+  <link rel="stylesheet" href="/admin.css" />
+</head>
+<body>
+  <div class="admin-shell">
+    <header class="admin-header">
+      <div class="brand">
+        <img src="/assets/logo-cps.png" alt="Logo CPS" width="38" height="38" />
+        <div>
+          <div class="brand-sub">CAJA PETROLERA DE SALUD · PANEL ADMINISTRADOR</div>
+          <h1 class="brand-title">Gestión de Grupos, Subgrupos y Dosis</h1>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a href="/" class="btn btn-secondary">← Volver al registro</a>
+        <button type="button" id="btn-logout" class="btn btn-ghost is-hidden">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <!-- Vista de Login -->
+    <main id="login-view" class="login-stage is-hidden">
+      <form id="login-form" class="card login-card">
+        <h2>Acceso Administrador</h2>
+        <p class="muted">
+          Inicia sesión para añadir o modificar Grupos, Subgrupos (vacunas) y Dosis.
+          Los registros históricos no se alteran al editar el esquema.
+        </p>
+
+        <div class="field">
+          <label for="login-user">Usuario</label>
+          <input type="text" id="login-user" name="username" class="ctrl" value="admin" autocomplete="username" required />
+        </div>
+
+        <div class="field">
+          <label for="login-pass">Contraseña</label>
+          <input type="password" id="login-pass" name="password" class="ctrl" autocomplete="current-password" required autofocus />
+        </div>
+
+        <p id="login-error" class="error-msg is-hidden" role="alert"></p>
+
+        <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
+        <p class="hint-note">Usuario inicial por defecto: <code>admin</code> · Contraseña inicial: <code>admin1234</code> (cámbiala al ingresar).</p>
+      </form>
+    </main>
+
+    <!-- Vista del Panel Admin -->
+    <main id="panel-view" class="panel-stage is-hidden">
+      <div id="must-change-banner" class="alert-banner is-hidden">
+        <strong>Recomendación de seguridad:</strong> estás usando la contraseña inicial por defecto. Cámbiala en la sección de seguridad más abajo.
+      </div>
+
+      <section class="toolbar-card card">
+        <div class="toolbar-left">
+          <div>
+            <strong>Esquema activo</strong>
+            <span class="badge" id="schema-version-badge">v1</span>
+            <span class="badge badge-info" id="schema-counts-badge">0 grupos · 0 dosis</span>
+          </div>
+          <p class="muted small">
+            Jerarquía: <strong>Grupo</strong> (ej. <em>7 A 49 AÑOS</em>) → <strong>Subgrupo</strong> (ej. <em>ANTI TETÁNICA</em>) → <strong>Dosis</strong> (ej. <em>1, 2, 3, 4, 5</em>).
+            Si ocultas/archivas una columna o agregas nuevas vacunas, los registros guardados anteriormente permanecen intactos en la base de datos.
+          </p>
+        </div>
+        <div class="toolbar-right">
+          <button type="button" id="btn-add-group" class="btn btn-secondary">+ Añadir Grupo</button>
+          <button type="button" id="btn-save-schema" class="btn btn-primary">Guardar cambios</button>
+        </div>
+      </section>
+
+      <div id="groups-container" class="groups-list"></div>
+
+      <section class="card security-card">
+        <h2>Seguridad — Cambiar contraseña de administrador</h2>
+        <form id="password-form" class="password-grid">
+          <div class="field">
+            <label for="cur-pass">Contraseña actual</label>
+            <input type="password" id="cur-pass" class="ctrl" autocomplete="current-password" required />
+          </div>
+          <div class="field">
+            <label for="new-pass">Nueva contraseña (mín. 6 caracteres)</label>
+            <input type="password" id="new-pass" class="ctrl" minlength="6" autocomplete="new-password" required />
+          </div>
+          <div class="field">
+            <label for="rep-pass">Repetir nueva contraseña</label>
+            <input type="password" id="rep-pass" class="ctrl" minlength="6" autocomplete="new-password" required />
+          </div>
+          <div class="field field-btn">
+            <button type="submit" class="btn btn-secondary">Actualizar contraseña</button>
+          </div>
+        </form>
+        <p id="pass-msg" class="muted small" aria-live="polite"></p>
+      </section>
+    </main>
+  </div>
+
+  <div id="admin-toast" class="toast is-hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>

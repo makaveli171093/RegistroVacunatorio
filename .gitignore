@@ -1,0 +1,17 @@
+# Entorno y secretos
+.env
+.env.local
+.env.*.local
+
+# Dependencias y datos locales
+node_modules/
+data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Sistema operativo
+Thumbs.db
+.DS_Store
+desktop.ini

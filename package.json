@@ -1,0 +1,12 @@
+{
+  "name": "registro-vacunas-simple",
+  "version": "1.0.0",
+  "description": "Registro horizontal de vacunación en una sola pantalla (Caja Petrolera de Salud - La Paz)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

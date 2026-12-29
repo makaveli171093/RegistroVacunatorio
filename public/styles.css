@@ -1,0 +1,1177 @@
+:root {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface-alt: #f8fafc;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --brand: #0b5d4c;
+  --brand-dark: #074438;
+  --brand-soft: #e6f4f1;
+  --accent-blue: #0f4c81;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --focus-ring: #0b57d0;
+
+  /* Anchos exactos de columnas (en pantalla solo N°, Nombre, Edad, F, M son fijas al recorrer) */
+  --w-num: 42px;
+  --w-fecha: 128px;
+  --w-ci: 126px;
+  --w-nombre: 250px;
+  --w-fnac: 132px;
+  --w-edad: 74px;
+  --w-sex: 32px;
+
+  --l-num: 0px;
+  --l-nombre: var(--w-num);
+  --l-edad: calc(var(--l-nombre) + var(--w-nombre));
+  --l-sex-f: calc(var(--l-edad) + var(--w-edad));
+  --l-sex-m: calc(var(--l-sex-f) + var(--w-sex));
+
+  /* Alturas de filas del encabezado de 3 niveles */
+  --hdr-r1-h: 28px;
+  --hdr-r2-h: 36px;
+  --hdr-r3-h: 34px;
+}
+
+@media (max-width: 1280px) {
+  :root {
+    --w-num: 38px;
+    --w-fecha: 118px;
+    --w-ci: 112px;
+    --w-nombre: 210px;
+    --w-fnac: 120px;
+    --w-edad: 68px;
+    --w-sex: 30px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.35;
+}
+
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+/* Estructura de una sola pantalla */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* Encabezado institucional compacto */
+.top-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.9rem;
+  background: var(--surface);
+  border-bottom: 2px solid var(--brand);
+  flex-shrink: 0;
+}
+
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.brand-logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.brand-org {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--brand);
+}
+
+.brand-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--accent-blue);
+  letter-spacing: 0.01em;
+}
+
+.meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.78rem;
+}
+
+.meta-k {
+  color: var(--text-muted);
+}
+
+/* Barra de herramientas */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.85rem;
+  padding: 0.45rem 0.9rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.segmented {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px;
+}
+
+.seg-btn {
+  border: 0;
+  background: transparent;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.seg-btn.is-active {
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.inline-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ctrl {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #767676;
+  border-radius: 6px;
+  padding: 0.38rem 0.55rem;
+}
+
+.ctrl-sm {
+  font-size: 0.82rem;
+  padding: 0.24rem 0.45rem;
+}
+
+.search-box input {
+  width: 215px;
+}
+
+.stats-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.stat-pill {
+  font-size: 0.78rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  border: 1px solid #b7dfd6;
+}
+
+.export-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.save-badge {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.save-badge.is-saving {
+  background: #fefce8;
+  color: #854d0e;
+  border-color: #fde047;
+}
+
+.save-badge.is-local {
+  background: #eff6ff;
+  color: #1e40af;
+  border-color: #bfdbfe;
+}
+
+/* Botones */
+.btn {
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 0.34rem 0.72rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.btn-sm {
+  font-size: 0.78rem;
+  padding: 0.26rem 0.55rem;
+}
+
+.btn-primary {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background: var(--brand-dark);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-alt);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.btn-ghost:hover {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.btn-icon {
+  border: 0;
+  background: transparent;
+  font-size: 1rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.btn-icon:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Barra de salto rápido a grupos de vacunas */
+.jump-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.9rem;
+  background: #f8fafc;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.jump-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.jump-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.jump-pill {
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.jump-pill:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.jump-pill.is-suggested {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #78350f;
+}
+
+.jump-hint {
+  margin-inline-start: auto;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+kbd {
+  font-family: inherit;
+  font-size: 0.7rem;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+/* Contenedor principal de la grilla horizontal */
+.grid-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0.45rem 0.65rem 0.55rem;
+  display: flex;
+}
+
+.table-wrapper {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
+  container-type: inline-size;
+}
+
+.vaccine-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: max-content;
+  min-width: 100%;
+  font-size: 0.78rem;
+}
+
+.vaccine-table th,
+.vaccine-table td {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0;
+  vertical-align: middle;
+}
+
+/* Anchos de columnas fijas y de vacunas */
+.col-num { width: var(--w-num); min-width: var(--w-num); max-width: var(--w-num); }
+.col-fecha { width: var(--w-fecha); min-width: var(--w-fecha); max-width: var(--w-fecha); }
+.col-ci { width: var(--w-ci); min-width: var(--w-ci); max-width: var(--w-ci); }
+.col-nombre { width: var(--w-nombre); min-width: var(--w-nombre); max-width: var(--w-nombre); }
+.col-fnac { width: var(--w-fnac); min-width: var(--w-fnac); max-width: var(--w-fnac); }
+.col-edad { width: var(--w-edad); min-width: var(--w-edad); max-width: var(--w-edad); }
+.col-sex-f,
+.col-sex-m { width: var(--w-sex); min-width: var(--w-sex); max-width: var(--w-sex); }
+
+.col-vax {
+  width: 30px;
+  min-width: 30px;
+  max-width: 30px;
+}
+
+.col-vax-wide {
+  width: 54px;
+  min-width: 54px;
+  max-width: 54px;
+}
+
+/* Sticky horizontal solo para N°, Nombre, Edad, Sexo (Fecha, CI y F.Nac se ocultan al recorrer) */
+.sticky-col {
+  position: sticky;
+  background: var(--surface);
+  z-index: 15;
+}
+
+.sticky-num { left: var(--l-num); }
+.sticky-nombre { left: var(--l-nombre); }
+.sticky-edad { left: var(--l-edad); }
+.sticky-sex-f { left: var(--l-sex-f); }
+.sticky-sex-m {
+  left: var(--l-sex-m);
+  border-right: 2px solid var(--border-strong) !important;
+  box-shadow: 3px 0 6px -2px rgb(15 23 42 / 0.14);
+}
+
+/* Banner institucional de impresión (oculto en pantalla) */
+.print-banner-row {
+  display: none;
+}
+
+.print-val {
+  display: none;
+}
+
+/* Encabezado fijo de 3 filas */
+.vaccine-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+}
+
+.vaccine-table thead tr.hdr-row-groups th {
+  height: var(--hdr-r1-h);
+}
+.vaccine-table thead tr.hdr-row-vaccines th {
+  height: var(--hdr-r2-h);
+}
+.vaccine-table thead tr.hdr-row-doses th {
+  height: var(--hdr-r3-h);
+  border-bottom: 2px solid var(--border-strong);
+}
+
+.vaccine-table thead th {
+  background: #f8fafc;
+  color: var(--text);
+  font-weight: 700;
+  text-align: center;
+  padding: 2px 1px;
+  line-height: 1.04;
+  user-select: none;
+  overflow: hidden;
+}
+
+.vaccine-table thead th.sticky-col {
+  z-index: 45;
+  background: #eef2f6;
+}
+
+.hdr-group {
+  font-size: 0.67rem;
+  letter-spacing: 0;
+  background: #eef2f6 !important;
+  border-right: 2px solid var(--border-strong) !important;
+}
+
+.hdr-group.is-suggested-group {
+  background: #fef3c7 !important;
+  color: #78350f !important;
+  box-shadow: inset 0 -2px 0 #d97706;
+}
+
+.hdr-vax {
+  font-size: 0.59rem;
+  word-break: break-word;
+}
+
+.hdr-dose {
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+
+.group-end {
+  border-right: 2px solid var(--border-strong) !important;
+}
+
+/* Filas del cuerpo */
+.vaccine-table tbody tr {
+  height: 36px;
+}
+
+.vaccine-table tbody tr:nth-child(even) td {
+  background: #fafcff;
+}
+
+.vaccine-table tbody tr:nth-child(even) td.sticky-col {
+  background: #f8fafc;
+}
+
+.vaccine-table tbody tr.is-active-row td {
+  background: #f0fdf9;
+}
+
+.vaccine-table tbody tr.is-active-row td.sticky-col {
+  background: #e6f7f2;
+}
+
+.vaccine-table tbody tr.is-draft-row td {
+  background: #fffdf5;
+}
+
+.vaccine-table tbody tr.is-draft-row td.sticky-col {
+  background: #fefcf0;
+}
+
+/* Celda N° y botón eliminar */
+.num-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 35px;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+}
+
+.row-del-btn {
+  display: none;
+  border: 0;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-radius: 4px;
+  width: 20px;
+  height: 20px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+}
+
+tr:hover .row-del-btn,
+tr:focus-within .row-del-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+tr:hover .row-num-text,
+tr:focus-within .row-num-text {
+  display: none;
+}
+
+/* Inputs inline en horizontal */
+.cell-input {
+  width: 100%;
+  height: 35px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--text);
+  padding: 0 5px;
+}
+
+.cell-input:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  background: #ffffff;
+}
+
+.cell-input:user-invalid {
+  background: #fef2f2;
+  outline: 2px solid var(--danger);
+  outline-offset: -2px;
+}
+
+.cell-edad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 35px;
+  padding: 0 4px;
+  font-weight: 700;
+  font-size: 0.74rem;
+  color: var(--accent-blue);
+  white-space: nowrap;
+}
+
+/* Celdas clickeables de Sexo y Vacunas */
+.dose-btn {
+  width: 100%;
+  height: 35px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 0.08s ease;
+}
+
+.dose-btn:hover {
+  background: rgb(11 93 76 / 0.12);
+  color: rgb(11 93 76 / 0.45);
+}
+
+.dose-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  background: rgb(11 87 208 / 0.08);
+}
+
+.dose-btn[aria-pressed="true"] {
+  background: #d1fae5;
+  color: #065f46;
+  font-size: 0.95rem;
+}
+
+.dose-btn.sex-btn[aria-pressed="true"] {
+  background: #dbeafe;
+  color: #1e3a8a;
+  font-size: 0.95rem;
+}
+
+/* Pie fijo con totales por columna */
+.vaccine-table tfoot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 25;
+}
+
+.vaccine-table tfoot td {
+  height: 30px;
+  background: #e2e8f0;
+  border-top: 2px solid var(--border-strong);
+  font-weight: 800;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--text);
+}
+
+.vaccine-table tfoot td.sticky-col {
+  z-index: 35;
+  background: #dbe3ed;
+}
+
+.tfoot-label {
+  text-align: right !important;
+  padding-inline-end: 0.75rem !important;
+}
+
+.total-nonzero {
+  background: #bbf7d0 !important;
+  color: #064e3b !important;
+}
+
+/* Diálogos modales */
+.modal-dialog {
+  border: 0;
+  border-radius: 10px;
+  padding: 0;
+  max-width: min(94vw, 480px);
+  width: 100%;
+  box-shadow: 0 20px 50px rgb(15 23 42 / 0.25);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.modal-dialog:has(.dialog-card-lg) {
+  max-width: min(94vw, 760px);
+}
+
+.modal-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.modal-dialog::backdrop {
+  background: rgb(15 23 42 / 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.dialog-header h1 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.dialog-body {
+  padding: 1rem 1.1rem;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.75rem 1.1rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.85rem;
+}
+
+.form-field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1rem 0;
+}
+
+.backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.backup-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.file-btn {
+  position: relative;
+  cursor: pointer;
+}
+
+/* Reportes históricos */
+.report-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.report-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+/* Resumen modal */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.75rem;
+}
+
+.summary-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+  background: var(--surface-alt);
+}
+
+.summary-card h2 {
+  margin: 0 0 0.45rem;
+  font-size: 0.8rem;
+  color: var(--accent-blue);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.25rem;
+}
+
+.summary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.78rem;
+}
+
+.summary-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.15rem 0;
+}
+
+/* Toasts con popover="manual" */
+.toast-region {
+  position: fixed;
+  inset-block-end: 1rem;
+  inset-inline-end: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.toast-item {
+  position: static;
+  margin: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 0.55rem 0.8rem;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  pointer-events: auto;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition-behavior: allow-discrete;
+}
+
+.toast-item:is(:popover-open, .\:popover-open) {
+  display: flex;
+}
+
+.toast-close {
+  border: 0;
+  background: rgb(255 255 255 / 0.16);
+  color: #ffffff;
+  border-radius: 4px;
+  padding: 0.1rem 0.4rem;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-item,
+  .dose-btn {
+    transition: none;
+  }
+}
+
+/* Impresión en hoja Oficio Horizontal (8.5 x 13 pulgadas) con márgenes mínimos estilo Excel */
+@page {
+  size: 13in 8.5in;
+  margin: 4mm 4mm;
+}
+
+@media print {
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  html,
+  body {
+    height: auto;
+    background: #ffffff;
+  }
+
+  .top-header,
+  .toolbar,
+  .jump-bar,
+  .row-del-btn,
+  .is-draft-row,
+  .cell-input,
+  .toast-region {
+    display: none !important;
+  }
+
+  .app-shell {
+    height: auto;
+    overflow: visible;
+    display: block;
+  }
+
+  .grid-stage {
+    padding: 0;
+    display: block;
+  }
+
+  .table-wrapper {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    height: auto;
+    width: auto;
+  }
+
+  .vaccine-table {
+    width: 321mm;
+    min-width: 0;
+    table-layout: fixed;
+    border-top: 1px solid #475569;
+    border-left: 1px solid #475569;
+  }
+
+  .vaccine-table th,
+  .vaccine-table td {
+    border-right: 0.5pt solid #64748b;
+    border-bottom: 0.5pt solid #64748b;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .sticky-col,
+  .vaccine-table thead,
+  .vaccine-table tfoot {
+    position: static;
+    box-shadow: none;
+  }
+
+  .vaccine-table thead {
+    display: table-header-group;
+  }
+
+  .vaccine-table tfoot {
+    display: table-row-group;
+  }
+
+  .vaccine-table tbody tr {
+    height: 15px;
+    break-inside: avoid;
+  }
+
+  /* Encabezado institucional repetido en cada hoja */
+  .print-banner-row {
+    display: table-row;
+    break-inside: avoid;
+  }
+
+  .print-banner-cell {
+    background: #ffffff !important;
+    padding: 1.5mm 2mm !important;
+    border-bottom: 1pt solid #0f4c81 !important;
+  }
+
+  .print-banner-grid {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4mm;
+    text-align: left;
+  }
+
+  .pb-left {
+    display: flex;
+    align-items: center;
+    gap: 2.5mm;
+  }
+
+  .pb-logo {
+    width: 8.5mm;
+    height: 8.5mm;
+    object-fit: contain;
+  }
+
+  .pb-org {
+    font-size: 7.5pt;
+    font-weight: 800;
+    color: #0b5d4c;
+  }
+
+  .pb-dept {
+    font-size: 7pt;
+    font-weight: 700;
+    color: #0b5d4c;
+  }
+
+  .pb-center {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .pb-title {
+    font-size: 10.5pt;
+    font-weight: 800;
+    color: #0f4c81;
+  }
+
+  .pb-right {
+    font-size: 6.5pt;
+    line-height: 1.25;
+    text-align: left;
+    min-width: 58mm;
+  }
+
+  .pb-right span {
+    color: #475569;
+    font-weight: 600;
+  }
+
+  /* Anchos exactos en colgroup para que quepan las 87 columnas en Oficio 13" */
+  col.col-num, .col-num { width: 5mm !important; min-width: 5mm !important; max-width: 5mm !important; }
+  col.col-fecha, .col-fecha { width: 14mm !important; min-width: 14mm !important; max-width: 14mm !important; }
+  col.col-ci, .col-ci { width: 15mm !important; min-width: 15mm !important; max-width: 15mm !important; }
+  col.col-nombre, .col-nombre { width: 42mm !important; min-width: 42mm !important; max-width: 42mm !important; }
+  col.col-fnac, .col-fnac { width: 14mm !important; min-width: 14mm !important; max-width: 14mm !important; }
+  col.col-edad, .col-edad { width: 9mm !important; min-width: 9mm !important; max-width: 9mm !important; }
+  col.col-sex-f, .col-sex-f,
+  col.col-sex-m, .col-sex-m { width: 3.5mm !important; min-width: 3.5mm !important; max-width: 3.5mm !important; }
+  col.col-vax, .col-vax { width: 2.7mm !important; min-width: 2.7mm !important; max-width: 2.7mm !important; }
+  col.col-vax-wide, .col-vax-wide { width: 4.4mm !important; min-width: 4.4mm !important; max-width: 4.4mm !important; }
+
+  /* Encabezados de tabla estilo Excel */
+  .vaccine-table thead tr.hdr-row-groups th { height: 7mm; }
+  .vaccine-table thead tr.hdr-row-vaccines th { height: 11mm; }
+  .vaccine-table thead tr.hdr-row-doses th { height: 9mm; }
+
+  .vaccine-table thead th {
+    font-size: 5pt;
+    padding: 0.4px;
+    line-height: 1.02;
+  }
+
+  .hdr-group {
+    font-size: 5pt !important;
+    border-right: 1pt solid #334155 !important;
+  }
+
+  .sticky-sex-m,
+  .group-end {
+    border-right: 1pt solid #334155 !important;
+  }
+
+  .print-vertical-hdr .hdr-text {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+    display: inline-block;
+    max-height: 25mm;
+    overflow: hidden;
+  }
+
+  tr.hdr-row-vaccines .print-vertical-hdr .hdr-text {
+    max-height: 10.2mm;
+  }
+
+  tr.hdr-row-doses .print-vertical-hdr .hdr-text {
+    max-height: 8.2mm;
+  }
+
+  /* Celdas de datos y checkmarks */
+  .num-cell {
+    height: 14px;
+    font-size: 5.8pt;
+  }
+
+  .print-val {
+    display: block;
+    font-size: 5.6pt;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 0.5mm;
+  }
+
+  .print-val-left {
+    text-align: left;
+  }
+
+  .cell-edad {
+    height: 14px;
+    font-size: 5.5pt;
+    padding: 0 0.3mm;
+  }
+
+  .dose-btn {
+    height: 14px;
+    font-size: 6.2pt !important;
+  }
+
+  .dose-btn[aria-pressed="true"],
+  .dose-btn.sex-btn[aria-pressed="true"] {
+    background: transparent !important;
+    color: #000000 !important;
+  }
+
+  .vaccine-table tfoot td {
+    height: 16px;
+    font-size: 5.2pt;
+    letter-spacing: -0.02em;
+    border-top: 1pt solid #334155;
+  }
+}
