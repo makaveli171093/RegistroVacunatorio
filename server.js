@@ -95,6 +95,7 @@ function getFiltersFromUrl(urlObj) {
     from: urlObj.searchParams.get('from') || '',
     to: urlObj.searchParams.get('to') || '',
     q: urlObj.searchParams.get('q') || '',
+    sort: urlObj.searchParams.get('sort') === 'desc' ? 'desc' : 'asc',
   };
 }
 

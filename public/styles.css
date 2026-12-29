@@ -527,6 +527,20 @@ kbd {
   overflow: hidden;
 }
 
+.vaccine-table thead th.is-sortable {
+  cursor: pointer;
+}
+
+.vaccine-table thead th.is-sortable:hover {
+  background: #e2e8f0;
+}
+
+.sort-arrow {
+  font-size: 0.65rem;
+  color: var(--brand);
+  margin-inline-start: 2px;
+}
+
 .vaccine-table thead th.sticky-col {
   z-index: 45;
   background: #eef2f6;
@@ -958,7 +972,8 @@ tr.is-draft-row .row-del-btn {
   .row-del-btn,
   .is-draft-row,
   .cell-input,
-  .toast-region {
+  .toast-region,
+  .sort-arrow {
     display: none !important;
   }
 

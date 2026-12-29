@@ -27,6 +27,7 @@ const state = {
   filterFrom: getLocalTodayISO().slice(0, 8) + '01',
   filterTo: getLocalTodayISO(),
   searchQuery: '',
+  sortOrder: 'asc', // 'asc' | 'desc'
   activeRowId: null,
   suggestedGroupIds: [],
   pendingDeleteId: null,
@@ -51,6 +52,7 @@ const els = {
   filterFrom: document.getElementById('filter-from'),
   filterTo: document.getElementById('filter-to'),
   searchInput: document.getElementById('search-input'),
+  btnSortDate: document.getElementById('btn-sort-date'),
   statPatients: document.getElementById('stat-patients'),
   statDoses: document.getElementById('stat-doses'),
   statF: document.getElementById('stat-f'),
@@ -422,7 +424,7 @@ async function deleteRecordById(id) {
 
 function getFilteredRecords() {
   const q = state.searchQuery.trim().toLowerCase();
-  return state.records.filter((r) => {
+  const filtered = state.records.filter((r) => {
     if (state.filterMode === 'today' && state.filterDate) {
       if (r.fecha !== state.filterDate) return false;
     } else if (state.filterMode === 'month' && state.filterMonth) {
@@ -436,6 +438,20 @@ function getFilteredRecords() {
       if (!hay.includes(q)) return false;
     }
     return true;
+  });
+
+  const dir = state.sortOrder === 'desc' ? -1 : 1;
+  return filtered.sort((a, b) => {
+    const fa = a.fecha || '';
+    const fb = b.fecha || '';
+    if (!fa && !fb) return 0;
+    if (!fa) return 1;
+    if (!fb) return -1;
+    if (fa !== fb) return fa < fb ? -1 * dir : 1 * dir;
+    const ca = a.createdAt || '';
+    const cb = b.createdAt || '';
+    if (ca === cb) return 0;
+    return ca < cb ? -1 * dir : 1 * dir;
   });
 }
 
@@ -561,7 +577,7 @@ function buildTableHeaderAndJumpBar(groups = state.groups) {
   tr1.className = 'hdr-row-groups';
   const fixedSpecs = [
     { label: 'N°', cls: 'col-num sticky-col sticky-num', rowspan: 3 },
-    { label: 'FECHA', cls: 'col-fecha print-vertical-hdr', rowspan: 3 },
+    { label: 'FECHA', cls: 'col-fecha print-vertical-hdr is-sortable', rowspan: 3, sortableDate: true },
     { label: 'C.I. O CELULAR', cls: 'col-ci print-vertical-hdr', rowspan: 3 },
     { label: 'NOMBRE Y APELLIDO', cls: 'col-nombre sticky-col sticky-nombre', rowspan: 3 },
     { label: 'FECHA DE NACIMIENTO', cls: 'col-fnac print-vertical-hdr', rowspan: 3 },
@@ -579,6 +595,15 @@ function buildTableHeaderAndJumpBar(groups = state.groups) {
     span.className = 'hdr-text';
     span.textContent = spec.label;
     th.appendChild(span);
+    if (spec.sortableDate) {
+      const arrow = document.createElement('span');
+      arrow.className = 'sort-arrow';
+      arrow.id = 'hdr-sort-arrow';
+      arrow.textContent = state.sortOrder === 'desc' ? '↓' : '↑';
+      th.appendChild(arrow);
+      th.title = 'Clic para ordenar por fecha';
+      th.addEventListener('click', toggleDateSort);
+    }
     tr1.appendChild(th);
   }
 
@@ -1296,8 +1321,29 @@ function buildExportQuery() {
     if (state.filterTo) params.set('to', state.filterTo);
   }
   if (state.searchQuery.trim()) params.set('q', state.searchQuery.trim());
+  params.set('sort', state.sortOrder);
   const s = params.toString();
   return s ? `?${s}` : '';
+}
+
+function updateSortIndicators() {
+  const arrow = state.sortOrder === 'desc' ? '↓' : '↑';
+  if (els.btnSortDate) {
+    els.btnSortDate.textContent = `Fecha ${arrow}`;
+    els.btnSortDate.title =
+      state.sortOrder === 'desc'
+        ? 'Orden actual: más recientes primero (clic para invertir)'
+        : 'Orden actual: más antiguas primero (clic para invertir)';
+  }
+  const hdrArrow = document.getElementById('hdr-sort-arrow');
+  if (hdrArrow) hdrArrow.textContent = arrow;
+}
+
+function toggleDateSort() {
+  state.sortOrder = state.sortOrder === 'asc' ? 'desc' : 'asc';
+  updateSortIndicators();
+  renderBody();
+  updateTotalsAndStats();
 }
 
 function downloadBlob(filename, content, mime) {
@@ -1390,7 +1436,10 @@ async function init() {
 
   await loadBootstrap();
   renderConfigHeader();
+  updateSortIndicators();
   setFilterMode('today');
+
+  els.btnSortDate?.addEventListener('click', toggleDateSort);
 
   // Filtros
   els.modeToday.addEventListener('click', () => setFilterMode('today'));

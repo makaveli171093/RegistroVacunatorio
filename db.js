@@ -388,8 +388,9 @@ export async function createPostgresDatabase(dataDir, poolConfigOverride = null)
     }
 
     const whereSql = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+    const orderDir = filters.sort === 'desc' ? 'DESC' : 'ASC';
     const res = await pool.query(
-      `SELECT * FROM records ${whereSql} ORDER BY fecha ASC, created_at ASC`,
+      `SELECT * FROM records ${whereSql} ORDER BY fecha ${orderDir}, created_at ${orderDir}`,
       params
     );
     return attachDoses(res.rows);
