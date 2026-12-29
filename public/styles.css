@@ -614,16 +614,20 @@ kbd {
   line-height: 1;
 }
 
-tr:hover .row-del-btn,
-tr:focus-within .row-del-btn {
+tr:not(.is-draft-row):hover .row-del-btn,
+tr:not(.is-draft-row) .num-cell:focus-within .row-del-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-tr:hover .row-num-text,
-tr:focus-within .row-num-text {
+tr:not(.is-draft-row):hover .row-num-text,
+tr:not(.is-draft-row) .num-cell:focus-within .row-num-text {
   display: none;
+}
+
+tr.is-draft-row .row-del-btn {
+  display: none !important;
 }
 
 /* Inputs inline en horizontal */

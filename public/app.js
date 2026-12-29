@@ -98,7 +98,8 @@ const els = {
 };
 
 const saveTimers = new Map();
-const syncStates = new Map(); // id -> { createdOnServer, inFlight, dirty }
+const syncStates = new Map(); // id -> { createdOnServer, inFlight, dirty, promise }
+const deletedIds = new Set();
 
 function isValidIsoDate(str) {
   if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
@@ -136,18 +137,26 @@ function attachIsoDateMask(input, onDateUpdate) {
   input.autocorrect = 'off';
   input.spellcheck = false;
 
+  let lastCommitted = input.value.trim();
+
+  const emitIfChanged = (val) => {
+    if (val === lastCommitted) return;
+    lastCommitted = val;
+    onDateUpdate(val);
+  };
+
   const commitIfValid = () => {
     const val = input.value.trim();
     if (val === '') {
       input.setCustomValidity('');
-      onDateUpdate('');
+      emitIfChanged('');
       return;
     }
     const normalized = normalizeFlexibleIsoDate(val);
     if (normalized) {
       input.value = normalized;
       input.setCustomValidity('');
-      onDateUpdate(normalized);
+      emitIfChanged(normalized);
     } else {
       input.setCustomValidity('Fecha inválida (use yyyy-mm-dd)');
     }
@@ -160,13 +169,13 @@ function attachIsoDateMask(input, onDateUpdate) {
     }
     if (formatted === '') {
       input.setCustomValidity('');
-      onDateUpdate('');
+      emitIfChanged('');
       return;
     }
     if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) {
       if (isValidIsoDate(formatted)) {
         input.setCustomValidity('');
-        onDateUpdate(formatted);
+        emitIfChanged(formatted);
       } else {
         input.setCustomValidity('Fecha inválida (use yyyy-mm-dd)');
       }
@@ -309,15 +318,15 @@ function syncLocalStorage() {
 
 async function flushRecordSync(record) {
   const id = record.id;
-  if (!id) return;
+  if (!id || deletedIds.has(id)) return;
   let st = syncStates.get(id);
   if (!st) {
-    st = { createdOnServer: false, inFlight: false, dirty: false };
+    st = { createdOnServer: false, inFlight: false, dirty: false, promise: null };
     syncStates.set(id, st);
   }
   if (st.inFlight) {
     st.dirty = true;
-    return;
+    return st.promise;
   }
   if (state.storageMode !== 'disk') {
     syncLocalStorage();
@@ -330,33 +339,44 @@ async function flushRecordSync(record) {
   setSaveBadge('saving');
   syncLocalStorage();
 
-  try {
-    const isNew = !st.createdOnServer;
-    const url = isNew ? '/api/records' : `/api/records/${encodeURIComponent(id)}`;
-    const method = isNew ? 'POST' : 'PUT';
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(record),
-    });
-    if (!res.ok) throw new Error('Error al guardar');
-    await res.json();
-    st.createdOnServer = true;
-  } catch {
-    showToast('No se pudo sincronizar con el servidor; guardado localmente.');
-    state.storageMode = 'local';
-  } finally {
-    st.inFlight = false;
-    if (st.dirty && state.records.some((r) => r.id === id)) {
-      flushRecordSync(record);
-    } else {
-      setSaveBadge('saved');
+  st.promise = (async () => {
+    try {
+      const isNew = !st.createdOnServer;
+      const url = isNew ? '/api/records' : `/api/records/${encodeURIComponent(id)}`;
+      const method = isNew ? 'POST' : 'PUT';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(record),
+      });
+      if (!res.ok) throw new Error('Error al guardar');
+      await res.json();
+      st.createdOnServer = true;
+    } catch {
+      showToast('No se pudo sincronizar con el servidor; guardado localmente.');
+      state.storageMode = 'local';
+    } finally {
+      st.inFlight = false;
+      if (deletedIds.has(id)) {
+        try {
+          await fetch(`/api/records/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        } catch {
+          // ignore
+        }
+        setSaveBadge('saved');
+      } else if (st.dirty && state.records.some((r) => r.id === id)) {
+        await flushRecordSync(record);
+      } else {
+        setSaveBadge('saved');
+      }
     }
-  }
+  })();
+
+  return st.promise;
 }
 
 function scheduleSave(record, immediate = false) {
-  if (!record.id) return;
+  if (!record.id || deletedIds.has(record.id)) return;
   syncLocalStorage();
   if (saveTimers.has(record.id)) {
     clearTimeout(saveTimers.get(record.id));
@@ -375,22 +395,26 @@ function scheduleSave(record, immediate = false) {
 }
 
 async function deleteRecordById(id) {
+  deletedIds.add(id);
   if (saveTimers.has(id)) {
     clearTimeout(saveTimers.get(id));
     saveTimers.delete(id);
   }
-  syncStates.delete(id);
+  const st = syncStates.get(id);
   state.records = state.records.filter((r) => r.id !== id);
   syncLocalStorage();
+  renderBody();
+  updateTotalsAndStats();
+
   if (state.storageMode === 'disk') {
     try {
+      if (st?.inFlight && st.promise) await st.promise;
       await fetch(`/api/records/${encodeURIComponent(id)}`, { method: 'DELETE' });
     } catch {
       // ignore
     }
   }
-  renderBody();
-  updateTotalsAndStats();
+  syncStates.delete(id);
   showToast('Registro eliminado.');
 }
 
@@ -750,17 +774,20 @@ function createPatientRowElement(record, indexNumber, isDraft = false) {
   const promoteDraftIfNeeded = () => {
     if (!isDraft) return;
     isDraft = false;
-    const newId = crypto.randomUUID ? crypto.randomUUID() : `rec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const newId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `rec_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     record.id = newId;
     record.createdAt = new Date().toISOString();
     tr.dataset.rowId = newId;
     tr.classList.remove('is-draft-row');
 
-    const visibleCount = getFilteredRecords().length + 1;
+    const visibleCount = els.tbody.querySelectorAll('tr:not(.is-draft-row)').length;
     numText.textContent = String(visibleCount);
 
     state.records.push(record);
-    syncStates.set(newId, { createdOnServer: false, inFlight: false, dirty: false });
+    syncStates.set(newId, { createdOnServer: false, inFlight: false, dirty: false, promise: null });
     scheduleSave(record, true);
 
     // Agregar una nueva fila borrador vacía al final sin mover el foco actual
@@ -787,10 +814,11 @@ function createPatientRowElement(record, indexNumber, isDraft = false) {
   delBtn.setAttribute('aria-label', 'Eliminar fila');
   delBtn.textContent = '✕';
   delBtn.addEventListener('click', () => {
-    if (isDraft) return;
+    if (isDraft || !record.id) return;
     state.pendingDeleteId = record.id;
-    const nameLabel = record.nombre ? `"${record.nombre}"` : 'este registro';
-    els.deleteDesc.textContent = `¿Desea eliminar ${nameLabel}? Esta acción no se puede deshacer.`;
+    const rowNum = numText.textContent || '?';
+    const detail = record.nombre || record.ciCelular || 'fila vacía sin datos';
+    els.deleteDesc.textContent = `¿Desea eliminar la fila N° ${rowNum} (${record.fecha || 'sin fecha'} · ${detail})? Esta acción no se puede deshacer.`;
     els.deleteDialog.showModal();
   });
 
@@ -798,7 +826,7 @@ function createPatientRowElement(record, indexNumber, isDraft = false) {
   tdNum.appendChild(numWrap);
   tr.appendChild(tdNum);
 
-  // 2. FECHA (formato yyyy-mm-dd, se oculta al hacer scroll horizontal)
+  // 2. FECHA (formato yyyy-mm-dd, se oculta al hacer scroll horizontal; no promueve fila vacía sola)
   const tdFecha = document.createElement('td');
   tdFecha.className = 'col-fecha';
   const printFecha = document.createElement('span');
@@ -812,10 +840,12 @@ function createPatientRowElement(record, indexNumber, isDraft = false) {
     record.fecha = val;
     printFecha.textContent = formatDateIsoDisplay(val);
     refreshRowAge();
-    if (isDraft && val) promoteDraftIfNeeded();
-    else if (!isDraft) {
+    if (!isDraft) {
       scheduleSave(record);
       updateTotalsAndStats();
+      if (state.filterMode === 'today' && state.filterDate && val && val !== state.filterDate) {
+        showToast(`Fecha cambiada a ${val} (fuera del filtro Hoy; visible en Mes o Todo).`);
+      }
     }
   });
   tdFecha.append(inFecha, printFecha);
@@ -1552,7 +1582,7 @@ async function init() {
   });
 
   const commitPendingDates = () => {
-    for (const inp of els.tbody.querySelectorAll('input[data-has-date-mask="1"]')) {
+    for (const inp of els.tbody.querySelectorAll('tr:not(.is-draft-row) input[data-has-date-mask="1"]')) {
       if (typeof inp._commitDate === 'function' && inp.value.trim()) {
         inp._commitDate();
       }
