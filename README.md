@@ -21,6 +21,9 @@ Aplicación web sencilla en **una sola pantalla** para reemplazar la planilla me
   - **Exportar Excel (`.xlsx`):** Generador OpenXML nativo sin dependencias externas ni advertencias en Microsoft Excel, con colores originales, encabezados rotados, fórmulas `=SUM(...)`, filas `1:4` repetidas en cada página (`_xlnm.Print_Titles`), hoja **Oficio Horizontal (`paperSize="14"`)** y márgenes mínimos.
   - **Imprimir (`Ctrl+P`):** Configurado en CSS `@page` para hoja **Oficio Horizontal (`13in × 8.5in`)**, columnas estrechas, banner institucional y encabezados repetidos en cada página.
   - **Exportar CSV** y respaldo completo en **JSON** (exportación e importación).
+- **Diseño adaptativo para celular (`<= 768px`):**
+  - Cabecera compacta con menú **`☰ Menú`** y barra plegable **`Filtros ▾`** para maximizar el espacio útil de pantalla.
+  - Vista en **tarjetas por paciente** con ficha táctil de vacunación (`+ Nuevo paciente` / `Vacunar / Editar`), cálculo de edad en vivo, grupo de edad sugerido desplegado automáticamente y filtro rápido de vacunas, más botón **`Tabla` / `Tarjetas`** para alternar con la sábana horizontal.
 - **Control de acceso, roles y seguridad (`/login` y `/admin`):**
   - Toda la aplicación (planilla, reportes, exportaciones y panel admin) exige autenticación con usuario y contraseña (`scrypt` + cookie `HttpOnly`).
   - **Tres categorías de usuario** validadas en servidor y frontend:
@@ -67,6 +70,7 @@ REGISTRO VACUNAS SIMPLE/
 ├── .env.example              # Plantilla de variables de entorno (sin secretos)
 ├── .gitignore                # Excluye .env, node_modules/ y data/
 ├── package.json              # Configuración ESM y dependencia única: pg
+├── Informe_Sistema_Registro_Vacunacion.pdf  # Informe ejecutivo formal para Área Administrativa
 └── Iniciar Registro.bat      # Lanzador rápido local en Windows
 ```
 
@@ -167,6 +171,16 @@ sudo systemctl restart vacunas
 # Respaldo manual de la base de datos PostgreSQL
 sudo -u postgres pg_dump -Fc registro_vacunas > /tmp/vacunas_$(date +%F).dump
 ```
+
+---
+
+## Entorno de demostración en la nube (Vercel + Neon PostgreSQL)
+
+Además del despliegue interno en `svr-odonto`, el proyecto está adaptado para ejecutarse como demo en **Vercel** mediante `api/index.js` + `vercel.json`:
+
+- **URL pública:** `https://registrovacunatorio.vercel.app`
+- **Base de datos:** Neon Serverless PostgreSQL conectada al proyecto (`DATABASE_URL` / SSL automático en `db.js`).
+- **Seguridad de vistas:** las vistas protegidas viven fuera de `public/` (en `views/`) y solo se entregan tras validar la cookie `vacunas_session` y el rol del usuario.
 
 ---
 
