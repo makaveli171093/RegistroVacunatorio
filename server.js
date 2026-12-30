@@ -25,13 +25,30 @@ const VIEWS_DIR = path.join(__dirname, 'views');
 const SHARED_DIR = path.join(__dirname, 'shared');
 const ASSETS_DIR = path.join(__dirname, 'assets');
 
-let db;
-try {
-  db = await createPostgresDatabase(DATA_DIR);
-} catch (err) {
-  console.error('Error conectando a PostgreSQL:', err.message);
-  console.error('Revisa tu archivo .env (DATABASE_URL o PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD).');
-  process.exit(1);
+// Referencias estáticas para que el empaquetador de Vercel incluya todas las vistas y activos
+const _BUNDLED_PATHS = [
+  path.join(__dirname, 'views', 'index.html'),
+  path.join(__dirname, 'views', 'app.js'),
+  path.join(__dirname, 'views', 'admin.html'),
+  path.join(__dirname, 'views', 'admin.js'),
+  path.join(__dirname, 'public', 'login.html'),
+  path.join(__dirname, 'public', 'login.js'),
+  path.join(__dirname, 'public', 'session.js'),
+  path.join(__dirname, 'public', 'styles.css'),
+  path.join(__dirname, 'public', 'admin.css'),
+  path.join(__dirname, 'assets', 'logo-cps.png'),
+];
+void _BUNDLED_PATHS;
+
+let dbPromise = null;
+async function getDb() {
+  if (!dbPromise) {
+    dbPromise = createPostgresDatabase(DATA_DIR).catch((err) => {
+      dbPromise = null;
+      throw err;
+    });
+  }
+  return dbPromise;
 }
 
 const SESSION_COOKIE = 'vacunas_session';
@@ -79,7 +96,7 @@ function parseCookies(req) {
   return out;
 }
 
-async function getSessionFromReq(req) {
+async function getSessionFromReq(req, db) {
   const cookies = parseCookies(req);
   const token = cookies[SESSION_COOKIE];
   if (!token) return { valid: false, reason: 'missing' };
@@ -242,6 +259,20 @@ const server = http.createServer(async (req, res) => {
     const pathname = urlObj.pathname;
     const ip = getClientIp(req);
 
+    /* ---------------- Archivos públicos de Login / Assets ---------------- */
+
+    if (req.method === 'GET' && (pathname === '/login' || pathname === '/login.html')) {
+      return serveStaticFile(res, PUBLIC_DIR, 'login.html');
+    }
+    if (req.method === 'GET' && (pathname === '/login.js' || pathname === '/session.js' || pathname === '/styles.css' || pathname === '/admin.css')) {
+      return serveStaticFile(res, PUBLIC_DIR, pathname.slice(1));
+    }
+    if (req.method === 'GET' && pathname.startsWith('/assets/')) {
+      return serveStaticFile(res, ASSETS_DIR, pathname.slice('/assets/'.length));
+    }
+
+    const db = await getDb();
+
     /* ---------------- Rutas públicas de salud y autenticación ---------------- */
 
     if (req.method === 'GET' && pathname === '/api/health') {
@@ -249,7 +280,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && pathname === '/api/auth/me') {
-      const session = await getSessionFromReq(req);
+      const session = await getSessionFromReq(req, db);
       if (!session.valid) {
         return sendJson(
           res,
@@ -302,21 +333,9 @@ const server = http.createServer(async (req, res) => {
       );
     }
 
-    /* ---------------- Archivos públicos de Login / Assets ---------------- */
-
-    if (req.method === 'GET' && (pathname === '/login' || pathname === '/login.html')) {
-      return serveStaticFile(res, PUBLIC_DIR, 'login.html');
-    }
-    if (req.method === 'GET' && (pathname === '/login.js' || pathname === '/styles.css' || pathname === '/admin.css')) {
-      return serveStaticFile(res, PUBLIC_DIR, pathname.slice(1));
-    }
-    if (req.method === 'GET' && pathname.startsWith('/assets/')) {
-      return serveStaticFile(res, ASSETS_DIR, pathname.slice('/assets/'.length));
-    }
-
     /* ---------------- Barrera de sesión obligatoria para todo lo demás ---------------- */
 
-    const session = await getSessionFromReq(req);
+    const session = await getSessionFromReq(req, db);
 
     if (pathname.startsWith('/api/')) {
       if (!session.valid) {
@@ -627,16 +646,24 @@ server.on('error', (err) => {
   throw err;
 });
 
-server.listen(PORT, HOST, () => {
-  if (!process.env.VERCEL) {
+if (process.env.VERCEL) {
+  server.listen(process.env.PORT ?? 3000);
+} else {
+  // En servidor dedicado (Ubuntu/Windows) aseguramos conexión inicial al arrancar
+  await getDb().catch((err) => {
+    console.error('Error conectando a PostgreSQL:', err.message);
+    console.error('Revisa tu archivo .env (DATABASE_URL o PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD).');
+    process.exit(1);
+  });
+  server.listen(PORT, HOST, () => {
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
       fs.writeFileSync(path.join(DATA_DIR, 'server.pid'), String(process.pid), 'utf8');
     } catch {
       // ignore read-only fs errors
     }
-  }
-  console.log(`Registro de Vacunas (PostgreSQL + Seguridad RBAC) activo en http://127.0.0.1:${PORT}`);
-});
+    console.log(`Registro de Vacunas (PostgreSQL + Seguridad RBAC) activo en http://127.0.0.1:${PORT}`);
+  });
+}
 
 export default server;
