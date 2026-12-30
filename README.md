@@ -39,7 +39,10 @@ Aplicación web sencilla en **una sola pantalla** para reemplazar la planilla me
 
 ```text
 REGISTRO VACUNAS SIMPLE/
-├── server.js                 # Servidor HTTP Node.js (API REST + archivos estáticos + auth)
+├── server.js                 # Servidor HTTP Node.js local/Ubuntu (puerto 3456)
+├── server-handler.js         # Manejador compartido (API REST, estáticos, RBAC y auth)
+├── api/index.js              # Punto de entrada Serverless para Vercel
+├── vercel.json               # Enrutamiento Vercel (rewrites a /api/index)
 ├── db.js                     # Capa de acceso a PostgreSQL (pg.Pool, transacciones y migración)
 ├── xlsx.js                   # Generador nativo de archivos .xlsx (OpenXML + zlib)
 ├── shared/
@@ -106,7 +109,7 @@ El sistema se encuentra desplegado y corriendo en el servidor local de la clíni
 ### 1. Empaquetar desde Windows (sin `.env` ni `node_modules`)
 En PowerShell dentro de la carpeta del proyecto:
 ```powershell
-Compress-Archive -Path "package.json","package-lock.json","server.js","db.js","xlsx.js",".env.example","views","public","shared","assets","deploy" -DestinationPath "$env:USERPROFILE\Desktop\registro-vacunas.zip" -Force
+Compress-Archive -Path "package.json","package-lock.json","server.js","server-handler.js","db.js","xlsx.js",".env.example","views","public","shared","assets","deploy" -DestinationPath "$env:USERPROFILE\Desktop\registro-vacunas.zip" -Force
 ```
 
 ### 2. Transferir el paquete al servidor Ubuntu
