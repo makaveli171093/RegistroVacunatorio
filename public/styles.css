@@ -973,8 +973,15 @@ tr.is-draft-row .row-del-btn {
   .is-draft-row,
   .cell-input,
   .toast-region,
-  .sort-arrow {
+  .sort-arrow,
+  .mobile-cards-view,
+  .mobile-header-actions,
+  .mobile-quick-toggles {
     display: none !important;
+  }
+
+  .table-wrapper {
+    display: block !important;
   }
 
   .app-shell {
@@ -1219,4 +1226,547 @@ tr.is-draft-row .row-del-btn {
 
 .role-pill[data-role="administrador"] {
   background: #7c2d12;
+}
+
+/* Elementos solo móviles (ocultos en escritorio) */
+.brand-row-top {
+  display: flex;
+  align-items: center;
+}
+
+.mobile-header-actions,
+.mobile-quick-toggles,
+.mobile-cards-view {
+  display: none;
+}
+
+/* Tarjetas compactas en móvil */
+.mobile-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+.patient-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--brand);
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.patient-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.patient-card-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.patient-card-name {
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+.patient-card-meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  margin-top: 0.15rem;
+}
+
+.patient-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+.pc-age-badge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.pc-sex-badge {
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.patient-card-doses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.pc-dose-chip {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.16rem 0.48rem;
+  border-radius: 6px;
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.pc-no-doses {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.patient-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.mobile-empty-state {
+  text-align: center;
+  padding: 1.6rem 1rem;
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+/* Modal táctil de vacunación / edición de paciente */
+.pm-age-line {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 0.12rem;
+}
+
+.pm-dialog-body {
+  max-height: min(74dvh, 640px);
+  padding: 0.85rem 1rem;
+}
+
+.pm-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.pm-fields-grid .form-field {
+  margin-bottom: 0;
+}
+
+.pm-span-2 {
+  grid-column: 1 / -1;
+}
+
+.pm-field-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pm-sex-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.pm-sex-btn {
+  min-height: 44px;
+  font-size: 0.82rem;
+}
+
+.pm-sex-btn[aria-pressed="true"] {
+  background: #dbeafe;
+  border-color: #2563eb;
+  color: #1e3a8a;
+}
+
+.pm-vax-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+  position: sticky;
+  top: -0.85rem;
+  z-index: 5;
+  background: var(--surface);
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.pm-vax-toolbar .ctrl {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-selected-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  white-space: nowrap;
+}
+
+.pm-groups-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.pm-group {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.pm-group.is-suggested {
+  border-color: #d97706;
+  box-shadow: 0 0 0 1px rgb(217 119 6 / 0.25);
+}
+
+.pm-group-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  background: #f8fafc;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.84rem;
+  list-style: none;
+}
+
+.pm-group.is-suggested .pm-group-summary {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.pm-group-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+}
+
+.pm-group-count {
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.pm-group-body {
+  padding: 0.6rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.pm-sub-row {
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 0.5rem;
+}
+
+.pm-sub-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.pm-sub-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.18rem 0.45rem;
+  border-radius: 4px;
+  display: inline-block;
+  margin-bottom: 0.38rem;
+  background: #f1f5f9;
+}
+
+.pm-doses-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pm-dose-pill {
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pm-dose-pill[aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand-dark);
+  color: #ffffff;
+}
+
+/* Adaptación móvil (<= 768px): cabecera y barra mínimas + tarjetas legibles */
+@media (max-width: 768px) {
+  .top-header {
+    padding: 0.3rem 0.55rem;
+    gap: 0.35rem;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .brand-row-top {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .brand-block {
+    min-width: 0;
+    gap: 0.45rem;
+  }
+
+  .brand-logo {
+    width: 28px;
+    height: 28px;
+  }
+
+  .brand-org {
+    display: none;
+  }
+
+  .brand-text {
+    min-width: 0;
+  }
+
+  .brand-title {
+    font-size: 0.78rem;
+    line-height: 1.15;
+  }
+
+  .mobile-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex-shrink: 0;
+  }
+
+  .mobile-user-mini {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--accent-blue);
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    padding: 0.14rem 0.4rem;
+    border-radius: 999px;
+    max-width: 86px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .meta-strip {
+    display: none;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--border);
+    gap: 0.35rem;
+  }
+
+  .meta-strip.is-open {
+    display: flex;
+  }
+
+  /* Barra de herramientas ultracompacta en 2 líneas */
+  .toolbar {
+    padding: 0.3rem 0.55rem;
+    gap: 0.32rem;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .toolbar-group {
+    width: 100%;
+    gap: 0.3rem;
+    flex-wrap: nowrap;
+  }
+
+  .toolbar.is-filters-open .toolbar-group {
+    flex-wrap: wrap;
+  }
+
+  .toolbar-primary {
+    justify-content: space-between;
+  }
+
+  .segmented .seg-btn {
+    padding: 0.24rem 0.44rem;
+    font-size: 0.73rem;
+    min-height: 30px;
+  }
+
+  .mobile-quick-toggles {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.24rem;
+    flex-shrink: 0;
+  }
+
+  .mobile-quick-toggles .btn-sm,
+  .mobile-menu-btn {
+    min-height: 30px !important;
+    padding: 0.18rem 0.45rem;
+    font-size: 0.73rem;
+  }
+
+  .toolbar-actions {
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .toolbar-actions .stats-inline {
+    display: none;
+  }
+
+  .toolbar.is-filters-open .toolbar-actions .stats-inline {
+    display: inline-flex;
+  }
+
+  .toolbar:not(.is-filters-open) .mobile-drawer-item,
+  .toolbar:not(.is-filters-open) #save-status {
+    display: none !important;
+  }
+
+  .search-box {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .search-box input {
+    width: 100%;
+    font-size: 16px;
+    min-height: 36px;
+    padding: 0.2rem 0.5rem;
+  }
+
+  #btn-new-row {
+    min-height: 36px;
+    padding: 0.28rem 0.65rem;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+
+  .mobile-cards-summary-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    padding: 0.15rem 0.15rem 0.35rem;
+  }
+
+  .jump-hint {
+    display: none;
+  }
+
+  .grid-stage {
+    padding: 0.45rem 0.55rem;
+  }
+
+  /* Alternancia entre Tarjetas y Tabla en móvil */
+  .app-shell[data-mobile-view="cards"] .jump-bar,
+  .app-shell[data-mobile-view="cards"] .table-wrapper {
+    display: none !important;
+  }
+
+  .app-shell[data-mobile-view="cards"] .mobile-cards-view {
+    display: block;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-shell[data-mobile-view="table"] .mobile-cards-view {
+    display: none !important;
+  }
+
+  /* Si se cambia a vista Tabla en celular, limitar sticky solo a N° y Nombre para liberar espacio */
+  .app-shell[data-mobile-view="table"] {
+    --w-num: 30px;
+    --w-nombre: 132px;
+    --w-edad: 58px;
+    --w-sex: 30px;
+  }
+
+  .app-shell[data-mobile-view="table"] .sticky-edad,
+  .app-shell[data-mobile-view="table"] .sticky-sex-f,
+  .app-shell[data-mobile-view="table"] .sticky-sex-m {
+    position: static;
+    box-shadow: none !important;
+  }
+
+  .app-shell[data-mobile-view="table"] .sticky-nombre {
+    border-right: 2px solid var(--border-strong) !important;
+    box-shadow: 3px 0 6px -2px rgb(15 23 42 / 0.14);
+  }
+
+  /* Modal tipo hoja inferior cómodo en móvil */
+  .modal-dialog {
+    max-width: 100%;
+    margin: auto auto 0;
+    border-radius: 14px 14px 0 0;
+  }
+
+  .pm-fields-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pm-fields-grid .ctrl,
+  .pm-vax-toolbar .ctrl {
+    font-size: 16px;
+    min-height: 42px;
+  }
+
+  .pm-dialog-footer {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (pointer: coarse) {
+  .btn {
+    min-height: 38px;
+  }
+  .btn-sm {
+    min-height: 34px;
+  }
 }

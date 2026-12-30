@@ -575,3 +575,55 @@ body {
 .btn-danger:hover {
   background: #991b1b;
 }
+
+@media (max-width: 768px) {
+  .admin-header {
+    padding: 0.55rem 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .brand-title {
+    font-size: 0.96rem;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .panel-stage {
+    padding: 0.75rem 0.75rem 2.5rem;
+  }
+
+  .admin-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.45rem;
+  }
+
+  .tab-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 0.8rem;
+    padding: 0.42rem 0.72rem;
+  }
+
+  .toolbar-card {
+    position: static;
+  }
+
+  .ctrl {
+    font-size: 16px;
+  }
+
+  .user-grid,
+  .logs-filter-row,
+  .password-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .login-stage {
+    padding: 1rem 0.75rem;
+  }
+}

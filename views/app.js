@@ -344,11 +344,13 @@ function applyUserRoleUI() {
   const user = state.user;
   if (!user) return;
   const userNameEl = document.getElementById('hdr-user-name');
+  const mobileUserEl = document.getElementById('mobile-user-mini');
   const userRoleEl = document.getElementById('hdr-user-role');
   const adminLinkEl = document.getElementById('btn-admin-link');
   const cfgBtnEl = document.getElementById('btn-config');
 
   if (userNameEl) userNameEl.textContent = user.fullName || user.username;
+  if (mobileUserEl) mobileUserEl.textContent = user.username || user.fullName;
   if (userRoleEl) {
     userRoleEl.textContent = ROLE_LABELS[user.role] || user.role;
     userRoleEl.dataset.role = user.role;
@@ -1128,6 +1130,454 @@ function createEmptyRecord() {
   };
 }
 
+function generateRecordId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `rec_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function isMobileCardsMode() {
+  const shell = document.getElementById('app-shell');
+  return Boolean(shell && shell.dataset.mobileView === 'cards' && window.matchMedia('(max-width: 768px)').matches);
+}
+
+function buildDoseMetaLookup() {
+  const map = new Map();
+  for (const g of state.allGroups || state.groups || []) {
+    for (const v of g.vaccines || []) {
+      for (const d of v.doses || []) {
+        map.set(d.key, {
+          groupLabel: g.label,
+          vaccineName: v.name,
+          doseLabel: d.label,
+          color: d.color || v.color || '',
+        });
+      }
+    }
+  }
+  return map;
+}
+
+function renderMobileCards(filtered) {
+  const container = document.getElementById('mobile-cards-view');
+  if (!container) return;
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'mobile-empty-state';
+    empty.textContent = state.searchQuery.trim()
+      ? 'No se encontraron pacientes para esa búsqueda.'
+      : 'No hay pacientes registrados en este período. Toca "+ Nuevo paciente" para registrar.';
+    container.replaceChildren(empty);
+    return;
+  }
+
+  const doseMeta = buildDoseMetaLookup();
+  const list = document.createElement('div');
+  list.className = 'mobile-cards-list';
+
+  let totalF = 0;
+  let totalM = 0;
+  let totalDoses = 0;
+  for (const r of filtered) {
+    if (r.sex === 'F') totalF += 1;
+    if (r.sex === 'M') totalM += 1;
+    for (const v of Object.values(r.vaccines || {})) {
+      if (v === 1) totalDoses += 1;
+    }
+  }
+  const summaryBar = document.createElement('div');
+  summaryBar.className = 'mobile-cards-summary-bar';
+  summaryBar.textContent = `${filtered.length} pac. · ${totalDoses} dosis · F: ${totalF} · M: ${totalM}`;
+  list.appendChild(summaryBar);
+
+  filtered.forEach((rec, idx) => {
+    const card = document.createElement('article');
+    card.className = 'patient-card';
+
+    const top = document.createElement('div');
+    top.className = 'patient-card-top';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'patient-card-title-wrap';
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'patient-card-name';
+    nameEl.textContent = `${idx + 1}. ${rec.nombre || '(Sin nombre)'}`;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'patient-card-meta';
+    const fechaTxt = rec.fecha || 'Sin fecha';
+    const ciTxt = rec.ciCelular ? `C.I.: ${rec.ciCelular}` : 'Sin C.I.';
+    metaEl.textContent = `${fechaTxt} · ${ciTxt}`;
+
+    titleWrap.append(nameEl, metaEl);
+
+    const badges = document.createElement('div');
+    badges.className = 'patient-card-badges';
+    const ageStr = formatAge(computeAgeParts(rec.fechaNacimiento, rec.fecha));
+    if (ageStr) {
+      const ageB = document.createElement('span');
+      ageB.className = 'pc-age-badge';
+      ageB.textContent = ageStr;
+      badges.appendChild(ageB);
+    }
+    if (rec.sex === 'F' || rec.sex === 'M') {
+      const sexB = document.createElement('span');
+      sexB.className = 'pc-sex-badge';
+      sexB.textContent = rec.sex;
+      badges.appendChild(sexB);
+    }
+
+    top.append(titleWrap, badges);
+
+    const dosesRow = document.createElement('div');
+    dosesRow.className = 'patient-card-doses';
+    const appliedKeys = Object.keys(rec.vaccines || {}).filter((k) => rec.vaccines[k] === 1);
+    if (appliedKeys.length === 0) {
+      const none = document.createElement('span');
+      none.className = 'pc-no-doses';
+      none.textContent = 'Sin dosis marcadas aún';
+      dosesRow.appendChild(none);
+    } else {
+      for (const k of appliedKeys) {
+        const info = doseMeta.get(k);
+        const chip = document.createElement('span');
+        chip.className = 'pc-dose-chip';
+        chip.textContent = info ? `${info.vaccineName} (${info.doseLabel}) ✓` : `${k} ✓`;
+        if (info?.color) chip.style.backgroundColor = info.color;
+        dosesRow.appendChild(chip);
+      }
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'patient-card-actions';
+
+    const btnEdit = document.createElement('button');
+    btnEdit.type = 'button';
+    btnEdit.className = 'btn btn-secondary btn-sm';
+    btnEdit.textContent = 'Vacunar / Editar';
+    btnEdit.addEventListener('click', () => openPatientModal(rec));
+
+    const btnDel = document.createElement('button');
+    btnDel.type = 'button';
+    btnDel.className = 'btn btn-ghost btn-sm';
+    btnDel.setAttribute('aria-label', `Eliminar a ${rec.nombre || 'paciente'}`);
+    btnDel.textContent = 'Eliminar';
+    btnDel.addEventListener('click', () => {
+      state.pendingDeleteId = rec.id;
+      els.deleteDesc.textContent = `¿Desea eliminar el registro de "${rec.nombre || rec.ciCelular || 'este paciente'}"?`;
+      els.deleteDialog.showModal();
+    });
+
+    actions.append(btnEdit, btnDel);
+    card.append(top, dosesRow, actions);
+    list.appendChild(card);
+  });
+
+  container.replaceChildren(list);
+}
+
+let activeModalContext = null;
+
+function openPatientModal(existingRecord = null) {
+  const modal = document.getElementById('patient-modal');
+  const form = document.getElementById('patient-modal-form');
+  const titleEl = document.getElementById('patient-modal-title');
+  const nombreIn = document.getElementById('pm-nombre');
+  const fechaIn = document.getElementById('pm-fecha');
+  const ciIn = document.getElementById('pm-ci');
+  const fnacIn = document.getElementById('pm-fnac');
+  const ageBadge = document.getElementById('pm-age-badge');
+  const sexF = document.getElementById('pm-sex-f');
+  const sexM = document.getElementById('pm-sex-m');
+  const vaxSearch = document.getElementById('pm-vax-search');
+  const selectedCountEl = document.getElementById('pm-selected-count');
+  const groupsContainer = document.getElementById('pm-groups-container');
+
+  if (!modal || !form || !groupsContainer) return;
+
+  const working = existingRecord
+    ? { ...existingRecord, vaccines: { ...(existingRecord.vaccines || {}) } }
+    : createEmptyRecord();
+
+  titleEl.textContent = existingRecord ? 'Vacunar / Editar paciente' : 'Nuevo paciente';
+  nombreIn.value = working.nombre || '';
+  fechaIn.value = working.fecha || getDefaultRowDate();
+  ciIn.value = working.ciCelular || '';
+  fnacIn.value = working.fechaNacimiento || '';
+  vaxSearch.value = '';
+
+  const updateSexButtons = () => {
+    sexF.setAttribute('aria-pressed', working.sex === 'F' ? 'true' : 'false');
+    sexM.setAttribute('aria-pressed', working.sex === 'M' ? 'true' : 'false');
+  };
+  updateSexButtons();
+
+  const updateSelectedCounter = () => {
+    const count = Object.values(working.vaccines || {}).filter((v) => v === 1).length;
+    selectedCountEl.textContent = `${count} dosis`;
+  };
+
+  const renderModalGroups = (forceExpandSuggested = false) => {
+    const parts = computeAgeParts(working.fechaNacimiento, working.fecha);
+    const ageText = formatAge(parts);
+    ageBadge.textContent = ageText || 'Ingresa fecha de nac.';
+
+    const suggestedSet = new Set(getSuggestedGroupIds(parts, state.groups));
+    const q = vaxSearch.value.trim().toLowerCase();
+    const frag = document.createDocumentFragment();
+
+    for (const g of state.groups || []) {
+      const matchingVaccines = (g.vaccines || []).filter((v) => {
+        if (!q) return true;
+        if (g.label.toLowerCase().includes(q) || v.name.toLowerCase().includes(q)) return true;
+        return (v.doses || []).some((d) => d.label.toLowerCase().includes(q));
+      });
+      if (matchingVaccines.length === 0) continue;
+
+      let groupSelected = 0;
+      for (const v of g.vaccines || []) {
+        for (const d of v.doses || []) {
+          if (working.vaccines[d.key] === 1) groupSelected += 1;
+        }
+      }
+
+      const details = document.createElement('details');
+      const isSuggested = suggestedSet.has(g.id);
+      details.className = `pm-group${isSuggested ? ' is-suggested' : ''}`;
+      if (q || groupSelected > 0 || (forceExpandSuggested && isSuggested)) {
+        details.open = true;
+      }
+
+      const summary = document.createElement('summary');
+      summary.className = 'pm-group-summary';
+
+      const lblSpan = document.createElement('span');
+      lblSpan.textContent = g.label;
+
+      const badgeWrap = document.createElement('span');
+      badgeWrap.className = 'pm-group-badges';
+      if (isSuggested) {
+        const sug = document.createElement('span');
+        sug.textContent = '★ Sugerido';
+        badgeWrap.appendChild(sug);
+      }
+      const cnt = document.createElement('span');
+      cnt.className = 'pm-group-count';
+      cnt.textContent = groupSelected > 0 ? `${groupSelected} ✓` : '';
+      cnt.classList.toggle('is-hidden', groupSelected === 0);
+      badgeWrap.appendChild(cnt);
+
+      summary.append(lblSpan, badgeWrap);
+      details.appendChild(summary);
+
+      const body = document.createElement('div');
+      body.className = 'pm-group-body';
+
+      for (const v of matchingVaccines) {
+        const subRow = document.createElement('div');
+        subRow.className = 'pm-sub-row';
+
+        const subTitle = document.createElement('div');
+        subTitle.className = 'pm-sub-name';
+        subTitle.textContent = v.name;
+        if (v.color) subTitle.style.backgroundColor = v.color;
+
+        const dosesGrid = document.createElement('div');
+        dosesGrid.className = 'pm-doses-grid';
+
+        for (const d of v.doses || []) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pm-dose-pill';
+          const isOn = working.vaccines[d.key] === 1;
+          btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+          btn.textContent = isOn ? `${d.label} ✓` : d.label;
+
+          btn.addEventListener('click', () => {
+            const nextOn = working.vaccines[d.key] !== 1;
+            if (nextOn) working.vaccines[d.key] = 1;
+            else delete working.vaccines[d.key];
+            btn.setAttribute('aria-pressed', nextOn ? 'true' : 'false');
+            btn.textContent = nextOn ? `${d.label} ✓` : d.label;
+
+            let updatedGroupCount = 0;
+            for (const vv of g.vaccines || []) {
+              for (const dd of vv.doses || []) {
+                if (working.vaccines[dd.key] === 1) updatedGroupCount += 1;
+              }
+            }
+            cnt.textContent = updatedGroupCount > 0 ? `${updatedGroupCount} ✓` : '';
+            cnt.classList.toggle('is-hidden', updatedGroupCount === 0);
+            updateSelectedCounter();
+          });
+
+          dosesGrid.appendChild(btn);
+        }
+
+        subRow.append(subTitle, dosesGrid);
+        body.appendChild(subRow);
+      }
+
+      details.appendChild(body);
+      frag.appendChild(details);
+    }
+
+    groupsContainer.replaceChildren(frag);
+    updateSelectedCounter();
+  };
+
+  activeModalContext = {
+    existingRecord,
+    working,
+    nombreIn,
+    fechaIn,
+    ciIn,
+    fnacIn,
+    sexF,
+    sexM,
+    vaxSearch,
+    updateSexButtons,
+    renderModalGroups,
+  };
+
+  renderModalGroups(true);
+  modal.showModal();
+  if (!existingRecord) nombreIn.focus();
+}
+
+function setupPatientModalListeners() {
+  const modal = document.getElementById('patient-modal');
+  const form = document.getElementById('patient-modal-form');
+  const nombreIn = document.getElementById('pm-nombre');
+  const fechaIn = document.getElementById('pm-fecha');
+  const ciIn = document.getElementById('pm-ci');
+  const fnacIn = document.getElementById('pm-fnac');
+  const sexF = document.getElementById('pm-sex-f');
+  const sexM = document.getElementById('pm-sex-m');
+  const vaxSearch = document.getElementById('pm-vax-search');
+
+  if (!modal || !form) return;
+
+  nombreIn.addEventListener('input', () => {
+    if (activeModalContext) activeModalContext.working.nombre = nombreIn.value;
+  });
+  ciIn.addEventListener('input', () => {
+    if (activeModalContext) activeModalContext.working.ciCelular = ciIn.value;
+  });
+
+  const bindModalDateInput = (input, fieldKey) => {
+    input.addEventListener('input', () => {
+      const formatted = formatIsoInputLive(input.value);
+      if (input.value !== formatted) input.value = formatted;
+      if (activeModalContext) {
+        activeModalContext.working[fieldKey] = input.value;
+        if (isValidIsoDate(input.value)) activeModalContext.renderModalGroups(true);
+      }
+    });
+    input.addEventListener('blur', () => {
+      const raw = input.value.trim();
+      if (!raw) {
+        if (activeModalContext) {
+          activeModalContext.working[fieldKey] = '';
+          activeModalContext.renderModalGroups(true);
+        }
+        return;
+      }
+      const norm = normalizeFlexibleIsoDate(raw);
+      if (norm) {
+        input.value = norm;
+        if (activeModalContext) {
+          activeModalContext.working[fieldKey] = norm;
+          activeModalContext.renderModalGroups(true);
+        }
+      }
+    });
+  };
+
+  bindModalDateInput(fechaIn, 'fecha');
+  bindModalDateInput(fnacIn, 'fechaNacimiento');
+
+  const toggleSex = (val) => {
+    if (!activeModalContext) return;
+    activeModalContext.working.sex = activeModalContext.working.sex === val ? '' : val;
+    activeModalContext.updateSexButtons();
+  };
+  sexF.addEventListener('click', () => toggleSex('F'));
+  sexM.addEventListener('click', () => toggleSex('M'));
+
+  vaxSearch.addEventListener('input', () => {
+    if (activeModalContext) activeModalContext.renderModalGroups(false);
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!activeModalContext) return;
+    const { existingRecord, working } = activeModalContext;
+
+    const rawFecha = fechaIn.value.trim();
+    if (rawFecha) {
+      const normF = normalizeFlexibleIsoDate(rawFecha);
+      if (!normF) {
+        showToast('Fecha de atención inválida. Usa yyyy-mm-dd.');
+        fechaIn.focus();
+        return;
+      }
+      working.fecha = normF;
+    } else {
+      working.fecha = '';
+    }
+
+    const rawFnac = fnacIn.value.trim();
+    if (rawFnac) {
+      const normN = normalizeFlexibleIsoDate(rawFnac);
+      if (!normN) {
+        showToast('Fecha de nacimiento inválida. Usa yyyy-mm-dd.');
+        fnacIn.focus();
+        return;
+      }
+      working.fechaNacimiento = normN;
+    } else {
+      working.fechaNacimiento = '';
+    }
+
+    working.nombre = nombreIn.value.trim();
+    working.ciCelular = ciIn.value.trim();
+
+    const hasDose = Object.values(working.vaccines || {}).some((v) => v === 1);
+    if (!working.nombre && !working.ciCelular && !working.sex && !hasDose) {
+      showToast('Ingresa al menos el nombre, C.I. o una dosis.');
+      nombreIn.focus();
+      return;
+    }
+
+    if (existingRecord) {
+      existingRecord.fecha = working.fecha;
+      existingRecord.ciCelular = working.ciCelular;
+      existingRecord.nombre = working.nombre;
+      existingRecord.fechaNacimiento = working.fechaNacimiento;
+      existingRecord.sex = working.sex;
+      existingRecord.vaccines = { ...working.vaccines };
+      scheduleSave(existingRecord, true);
+      showToast('Registro actualizado.');
+    } else {
+      const newId = generateRecordId();
+      working.id = newId;
+      working.createdAt = new Date().toISOString();
+      state.records.push(working);
+      syncStates.set(newId, { createdOnServer: false, inFlight: false, dirty: false, promise: null });
+      scheduleSave(working, true);
+      showToast('Paciente registrado.');
+    }
+
+    renderBody();
+    updateTotalsAndStats();
+    modal.close();
+  });
+}
+
 function renderBody() {
   const filtered = getFilteredRecords();
   const frag = document.createDocumentFragment();
@@ -1142,6 +1592,7 @@ function renderBody() {
   }
 
   els.tbody.replaceChildren(frag);
+  renderMobileCards(filtered);
 }
 
 function updateTotalsAndStats() {
@@ -1439,6 +1890,17 @@ function setFilterMode(mode) {
   els.wrapDatePicker.classList.toggle('is-hidden', mode !== 'today');
   els.wrapMonthPicker.classList.toggle('is-hidden', mode !== 'month');
   els.wrapRangePicker.classList.toggle('is-hidden', mode !== 'range');
+  if ((mode === 'month' || mode === 'range') && window.matchMedia('(max-width: 768px)').matches) {
+    const toolbar = document.getElementById('main-toolbar');
+    const btnFilters = document.getElementById('btn-mobile-filters');
+    if (toolbar && !toolbar.classList.contains('is-filters-open')) {
+      toolbar.classList.add('is-filters-open');
+      if (btnFilters) {
+        btnFilters.setAttribute('aria-expanded', 'true');
+        btnFilters.textContent = 'Filtros ▴';
+      }
+    }
+  }
   rebuildTableStructure();
   updatePrintBanner();
   renderBody();
@@ -1555,13 +2017,17 @@ async function init() {
     updateTotalsAndStats();
   });
 
-  els.btnNewRow.addEventListener('click', focusDraftRow);
+  els.btnNewRow.addEventListener('click', () => {
+    if (isMobileCardsMode()) openPatientModal(null);
+    else focusDraftRow();
+  });
 
   // Atajo Alt+N para nuevo paciente
   document.addEventListener('keydown', (e) => {
     if (e.altKey && (e.key === 'n' || e.key === 'N')) {
       e.preventDefault();
-      focusDraftRow();
+      if (isMobileCardsMode()) openPatientModal(null);
+      else focusDraftRow();
     }
   });
 
@@ -1812,6 +2278,44 @@ async function init() {
         ownPassErr.textContent = 'Error de conexión con el servidor.';
         ownPassErr.classList.remove('is-hidden');
       }
+    });
+  }
+
+  setupPatientModalListeners();
+
+  const btnMobileMenu = document.getElementById('btn-mobile-menu');
+  const metaStrip = document.getElementById('meta-strip');
+  if (btnMobileMenu && metaStrip) {
+    btnMobileMenu.addEventListener('click', () => {
+      const open = metaStrip.classList.toggle('is-open');
+      btnMobileMenu.setAttribute('aria-expanded', String(open));
+      btnMobileMenu.textContent = open ? '✕ Cerrar' : '☰ Menú';
+    });
+  }
+
+  const btnMobileFilters = document.getElementById('btn-mobile-filters');
+  const mainToolbar = document.getElementById('main-toolbar');
+  if (btnMobileFilters && mainToolbar) {
+    btnMobileFilters.addEventListener('click', () => {
+      const open = mainToolbar.classList.toggle('is-filters-open');
+      btnMobileFilters.setAttribute('aria-expanded', String(open));
+      btnMobileFilters.textContent = open ? 'Filtros ▴' : 'Filtros ▾';
+    });
+  }
+
+  const btnToggleMobileView = document.getElementById('btn-toggle-mobile-view');
+  const appShell = document.getElementById('app-shell');
+  if (btnToggleMobileView && appShell) {
+    btnToggleMobileView.addEventListener('click', () => {
+      const nextView = appShell.dataset.mobileView === 'cards' ? 'table' : 'cards';
+      appShell.dataset.mobileView = nextView;
+      btnToggleMobileView.textContent = nextView === 'cards' ? 'Tabla' : 'Tarjetas';
+      if (nextView === 'table') {
+        rebuildTableStructure();
+        renderBody();
+        updateTotalsAndStats();
+      }
+      showToast(nextView === 'cards' ? 'Vista en tarjetas activada.' : 'Vista en tabla horizontal activada.');
     });
   }
 }

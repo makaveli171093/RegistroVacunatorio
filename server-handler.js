@@ -286,6 +286,9 @@ export async function handleRequest(req, res) {
     if (req.method === 'GET' && pathname.startsWith('/assets/')) {
       return serveStaticFile(res, ASSETS_DIR, pathname.slice('/assets/'.length));
     }
+    if (req.method === 'GET' && pathname === '/favicon.ico') {
+      return serveStaticFile(res, ASSETS_DIR, 'logo-cps.png');
+    }
 
     const db = await getDb();
 

@@ -2,23 +2,39 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Registro de Vacunación — Caja Petrolera de Salud</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell" id="app-shell" data-mobile-view="cards">
     <!-- Barra institucional compacta -->
     <header class="top-header">
-      <div class="brand-block">
-        <img src="/assets/logo-cps.png" alt="Logo Caja Petrolera de Salud" class="brand-logo" width="44" height="44" />
-        <div class="brand-text">
-          <div class="brand-org" id="hdr-org">CAJA PETROLERA DE SALUD · DEPARTAMENTAL - LA PAZ</div>
-          <h1 class="brand-title" id="hdr-title">REGISTRO DE VACUNACIÓN DENTRO DEL SERVICIO</h1>
+      <div class="brand-row-top">
+        <div class="brand-block">
+          <img src="/assets/logo-cps.png" alt="Logo Caja Petrolera de Salud" class="brand-logo" width="44" height="44" />
+          <div class="brand-text">
+            <div class="brand-org" id="hdr-org">CAJA PETROLERA DE SALUD · DEPARTAMENTAL - LA PAZ</div>
+            <h1 class="brand-title" id="hdr-title">REGISTRO DE VACUNACIÓN DENTRO DEL SERVICIO</h1>
+          </div>
+        </div>
+
+        <div class="mobile-header-actions">
+          <span class="mobile-user-mini" id="mobile-user-mini">—</span>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm mobile-menu-btn"
+            id="btn-mobile-menu"
+            aria-expanded="false"
+            aria-controls="meta-strip"
+            aria-label="Abrir menú y datos del servicio"
+          >
+            ☰ Menú
+          </button>
         </div>
       </div>
 
-      <div class="meta-strip">
+      <div class="meta-strip" id="meta-strip">
         <div class="meta-chip" title="Regional">
           <span class="meta-k">Regional:</span>
           <strong id="hdr-regional">LA PAZ</strong>
@@ -49,9 +65,9 @@
       </div>
     </header>
 
-    <!-- Barra de controles en una sola línea -->
-    <section class="toolbar" aria-label="Controles del registro">
-      <div class="toolbar-group">
+    <!-- Barra de controles en una sola línea (compacta/plegable en móvil) -->
+    <section class="toolbar" id="main-toolbar" aria-label="Controles del registro">
+      <div class="toolbar-group toolbar-primary">
         <div class="segmented" role="group" aria-label="Filtro de período">
           <button type="button" class="seg-btn is-active" data-mode="today" id="mode-today">Hoy</button>
           <button type="button" class="seg-btn" data-mode="month" id="mode-month">Mes</button>
@@ -59,17 +75,37 @@
           <button type="button" class="seg-btn" data-mode="all" id="mode-all">Todo</button>
         </div>
 
-        <label class="inline-field" id="wrap-date-picker">
+        <div class="mobile-quick-toggles">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            id="btn-mobile-filters"
+            aria-expanded="false"
+            aria-controls="main-toolbar"
+          >
+            Filtros ▾
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            id="btn-toggle-mobile-view"
+            title="Cambiar entre Tarjetas y Tabla horizontal"
+          >
+            Tabla
+          </button>
+        </div>
+
+        <label class="inline-field mobile-drawer-item" id="wrap-date-picker">
           <span class="inline-label">Fecha</span>
           <input type="date" id="filter-date" class="ctrl ctrl-sm" />
         </label>
 
-        <label class="inline-field is-hidden" id="wrap-month-picker">
+        <label class="inline-field is-hidden mobile-drawer-item" id="wrap-month-picker">
           <span class="inline-label">Mes</span>
           <input type="month" id="filter-month" class="ctrl ctrl-sm" />
         </label>
 
-        <div class="inline-field is-hidden" id="wrap-range-picker">
+        <div class="inline-field is-hidden mobile-drawer-item" id="wrap-range-picker">
           <label class="inline-field">
             <span class="inline-label">Desde</span>
             <input type="date" id="filter-from" class="ctrl ctrl-sm" />
@@ -80,6 +116,12 @@
           </label>
         </div>
 
+        <button type="button" class="btn btn-ghost btn-sm mobile-drawer-item" id="btn-sort-date" title="Ordenar registros por fecha (ascendente / descendente)">
+          Fecha ↑
+        </button>
+      </div>
+
+      <div class="toolbar-group toolbar-actions">
         <search class="search-box">
           <label for="search-input" class="visually-hidden">Buscar por nombre o C.I./celular</label>
           <input
@@ -93,31 +135,25 @@
           />
         </search>
 
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-sort-date" title="Ordenar registros por fecha (ascendente / descendente)">
-          Fecha ↑
-        </button>
-      </div>
-
-      <div class="toolbar-group toolbar-actions">
         <div class="stats-inline" aria-live="polite">
           <span class="stat-pill"><strong id="stat-patients">0</strong> pac.</span>
           <span class="stat-pill"><strong id="stat-doses">0</strong> dosis</span>
-          <span class="stat-pill">F: <strong id="stat-f">0</strong> · M: <strong id="stat-m">0</strong></span>
+          <span class="stat-pill mobile-drawer-item">F: <strong id="stat-f">0</strong> · M: <strong id="stat-m">0</strong></span>
         </div>
 
         <button type="button" class="btn btn-primary" id="btn-new-row" title="Atajo: Alt + N">
           + Nuevo paciente
         </button>
 
-        <button type="button" class="btn btn-secondary" id="btn-summary" command="show-modal" commandfor="summary-dialog">
+        <button type="button" class="btn btn-secondary mobile-drawer-item" id="btn-summary" command="show-modal" commandfor="summary-dialog">
           Resumen
         </button>
 
-        <button type="button" class="btn btn-secondary" id="btn-reports" command="show-modal" commandfor="reports-dialog">
+        <button type="button" class="btn btn-secondary mobile-drawer-item" id="btn-reports" command="show-modal" commandfor="reports-dialog">
           Reportes
         </button>
 
-        <div class="export-group">
+        <div class="export-group mobile-drawer-item">
           <button type="button" class="btn btn-secondary" id="btn-export-excel" title="Descargar hoja Excel con colores y totales">
             Exportar Excel
           </button>
@@ -129,7 +165,7 @@
           </button>
         </div>
 
-        <span class="save-badge" id="save-status" title="Estado de almacenamiento">Guardado</span>
+        <span class="save-badge mobile-drawer-item" id="save-status" title="Estado de almacenamiento">Guardado</span>
       </div>
     </section>
 
@@ -140,8 +176,9 @@
       <span class="jump-hint">Clic o tecla <kbd>1</kbd>/<kbd>Espacio</kbd> marca dosis · Flechas navegan en horizontal</span>
     </nav>
 
-    <!-- Única tabla horizontal con encabezados fijos (arriba), datos del paciente fijos (izquierda) y totales fijos (abajo) -->
+    <!-- Contenedor principal: Tabla horizontal (escritorio / alternable en móvil) + Tarjetas compactas (móvil) -->
     <main class="grid-stage">
+      <section class="mobile-cards-view" id="mobile-cards-view" aria-label="Pacientes registrados"></section>
       <div tabindex="0" role="region" aria-labelledby="hdr-title" class="table-wrapper" id="table-wrapper">
         <table class="vaccine-table" id="vaccine-table">
           <colgroup id="table-colgroup"></colgroup>
@@ -265,6 +302,74 @@
         <button type="button" class="btn btn-primary" command="close" commandfor="summary-dialog" autofocus>Cerrar</button>
       </div>
     </div>
+  </dialog>
+
+  <!-- Diálogo móvil / táctil: Registrar o Vacunar Paciente -->
+  <dialog id="patient-modal" class="modal-dialog modal-dialog-sheet" aria-labelledby="patient-modal-title" closedby="any">
+    <form method="dialog" id="patient-modal-form" class="dialog-card dialog-card-lg" novalidate>
+      <div class="dialog-header">
+        <div>
+          <h1 id="patient-modal-title">Registrar / Vacunar Paciente</h1>
+          <div class="pm-age-line">
+            Edad calculada: <strong id="pm-age-badge">—</strong>
+          </div>
+        </div>
+        <button type="button" class="btn-icon" command="close" commandfor="patient-modal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="dialog-body pm-dialog-body">
+        <div class="pm-fields-grid">
+          <div class="form-field pm-span-2">
+            <label for="pm-nombre">Nombre y apellido</label>
+            <input type="text" id="pm-nombre" class="ctrl" placeholder="Nombre completo del paciente" autocomplete="name" />
+          </div>
+
+          <div class="form-field">
+            <label for="pm-fecha">Fecha atención</label>
+            <input type="text" id="pm-fecha" class="ctrl" inputmode="numeric" placeholder="yyyy-mm-dd" maxlength="10" />
+          </div>
+
+          <div class="form-field">
+            <label for="pm-ci">C.I. o Celular</label>
+            <input type="text" id="pm-ci" class="ctrl" placeholder="C.I. / Cel." autocorrect="off" spellcheck="false" />
+          </div>
+
+          <div class="form-field">
+            <label for="pm-fnac">Fecha nacimiento</label>
+            <input type="text" id="pm-fnac" class="ctrl" inputmode="numeric" placeholder="yyyy-mm-dd" maxlength="10" />
+          </div>
+
+          <div class="form-field">
+            <span class="pm-field-label">Sexo</span>
+            <div class="pm-sex-group" role="group" aria-label="Sexo del paciente">
+              <button type="button" class="btn btn-secondary pm-sex-btn" id="pm-sex-f" data-sex="F" aria-pressed="false">Femenino (F)</button>
+              <button type="button" class="btn btn-secondary pm-sex-btn" id="pm-sex-m" data-sex="M" aria-pressed="false">Masculino (M)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pm-vax-toolbar">
+          <label for="pm-vax-search" class="visually-hidden">Buscar vacuna</label>
+          <input
+            type="search"
+            id="pm-vax-search"
+            class="ctrl"
+            placeholder="Filtrar vacuna (ej. penta, polio, tetánica, covid)..."
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+          />
+          <span class="pm-selected-count" id="pm-selected-count">0 dosis</span>
+        </div>
+
+        <div id="pm-groups-container" class="pm-groups-container"></div>
+      </div>
+
+      <div class="dialog-footer pm-dialog-footer">
+        <button type="button" class="btn btn-ghost" command="close" commandfor="patient-modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="pm-save-btn">Guardar paciente</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- Diálogo: Cambiar mi contraseña -->
