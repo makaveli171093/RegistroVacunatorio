@@ -979,7 +979,7 @@ tr.is-draft-row .row-del-btn {
     display: none !important;
   }
 
-  .table-wrapper {
+  .app-shell .table-wrapper {
     display: block !important;
     container-type: normal !important;
     overflow: visible !important;
@@ -1540,8 +1540,8 @@ tr.is-draft-row .row-del-btn {
   color: #ffffff;
 }
 
-/* Adaptación móvil (<= 768px): cabecera y barra mínimas + tarjetas legibles */
-@media (max-width: 768px) {
+/* Adaptación móvil solo en pantalla (nunca afecta @media print) */
+@media screen and (max-width: 768px) {
   .top-header {
     padding: 0.3rem 0.55rem;
     gap: 0.35rem;
@@ -1768,7 +1768,7 @@ tr.is-draft-row .row-del-btn {
   }
 }
 
-@media (pointer: coarse) {
+@media screen and (pointer: coarse) {
   .btn {
     min-height: 38px;
   }
